@@ -2,4 +2,4 @@
 :HL["/_next/static/media/sans-s.p.0qlou9fu5249r.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/serif-s.p.17m2ldfggy3u-.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/serif_italic-s.p.0~x-dzvq0oc5l.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"writing","param":null,"prefetchHints":0,"slots":{"children":{"name":"slug","param":{"type":"d","key":"curriculum-gap-analyzer","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"51R9m6dM-ESGG260mYaf7"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"writing","param":null,"prefetchHints":0,"slots":{"children":{"name":"slug","param":{"type":"d","key":"curriculum-gap-analyzer","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"nQUAAXU8AhSHtHPjkF_lA"}
