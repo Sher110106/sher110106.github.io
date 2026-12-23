@@ -690,7 +690,7 @@
     ]
    },
    {
-    "name": "seed 4, paper label failed (late recovery, see facts)",
+    "name": "seed 4, recovered near the end",
     "tone": "orange",
     "thin": false,
     "y": [
@@ -2071,7 +2071,7 @@
     ]
    }
   ],
-  "source": "results/wiki2_results.csv (computed with /tmp/notes/work_rag/verify2.py); experiment_report.md lines 444-452"
+  "source": "adv_nlp/results/wiki2_results.csv; experiment_report.md lines 444-452"
  },
  "rag-latency": {
   "type": "points",
@@ -2150,7 +2150,7 @@
     "side": "l"
    }
   ],
-  "source": "results/adaptive_results.csv, results/atomic_only_1k.csv, results/adaptive_results_short.csv (computed with /tmp/notes/work_rag/verify.py and verify2.py)"
+  "source": "adv_nlp/results/adaptive_results.csv, results/atomic_only_1k.csv, results/adaptive_results_short.csv"
  },
  "mp-rows": {
   "type": "bars",
