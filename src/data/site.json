@@ -1,0 +1,297 @@
+{
+  "meta": {
+    "title": "Sher Partap Singh",
+    "description": "Final-year CS and AI student at Plaksha University studying how learning systems fail, across clinical text and reinforcement learning."
+  },
+  "nav": {
+    "home": "Home",
+    "notes": "Notes",
+    "cv": "CV"
+  },
+  "bio": [
+    "I'm a final-year B.Tech student in Computer Science and AI at Plaksha University in Mohali, India, graduating in May 2027 with a minor in technology entrepreneurship.",
+    "I study how learning systems fail, and how to see a failure while it can still be fixed. A language model can report a finding its source never supported. A robot-learning run can head for failure long before its reward curve shows it. I build checks that make these failures visible, then measure where each stops working.",
+    "My radiology work grew out of a research internship with Sunita Chauhan, and my reinforcement learning work asks the same question about training robots. Next, I want to work on language model testing and AI safety evaluations."
+  ],
+  "links": {
+    "email": "Email",
+    "cv": "CV",
+    "github": "GitHub",
+    "linkedin": "LinkedIn"
+  },
+  "looking": {
+    "title": "What I'm looking for",
+    "text": "I'm looking for a full-time research internship from January to June 2027, since my degree sets aside the final semester for one. I'm also looking for a thesis-based research MSc starting in Fall 2027. Email is the best way to reach me, and I can send my CV and transcript."
+  },
+  "research": {
+    "heading": "Research",
+    "intro": "These are my three accepted papers on radiology text and robot learning. For each one, I report where the method fell short alongside what worked."
+  },
+  "papers": [
+    {
+      "venue": "Poster, GenAI4Health Workshop, NeurIPS 2026 (presented in Sydney)",
+      "text": "A language model pulls each finding out of a report with the sentence it came from, and plain code links the findings across visits. Changing only the rule for matching body sites moved the score for the same output from 0.322 to 0.645. On outside chest X-ray sets, over 96% of the copied sentences were in the report, but the type, place and side matched far less often (0.20 and 0.15)."
+    },
+    {
+      "venue": "IntelliSys 2026, Springer",
+      "text": "We tested a setup that reads two consecutive radiology reports together instead of one at a time for longitudinal oncology tracking. In a five-patient pilot, the outcome was mixed. Reading reports in pairs helped on three patients and dipped slightly on the other two."
+    },
+    {
+      "venue": "Poster, CAISc 2026 (research done with AI systems)",
+      "text": "Across 128 runs, I tracked SAC's self-adjusting exploration number, the entropy coefficient, in trial-and-error robot training. Teammates built two of the experiments across those five simulated tasks. On the hardest tasks, good and failing runs had mostly split apart in that number by 200,000 to 300,000 steps, before their rewards did. Its final value matched the outcome in 23 of 24 runs."
+    }
+  ],
+  "studies": {
+    "heading": "Studies and benchmarks",
+    "intro": "These are completed studies and a public benchmark rather than published papers. Each looks closely at where a system or evaluation breaks down.",
+    "items": [
+      {
+        "title": "H1 Lesion Linking Benchmark",
+        "credit": "Benchmark I designed and released, October 2026",
+        "text": "I built this benchmark from 400 made-up patient histories where a system must decide which mentions refer to the same lesion. A hand-written rule scored 0.955, beating both language models we ran. Those models scored 0.888 and 0.817. Because a plain rule won, I labelled H1 as a diagnostic rather than a leaderboard."
+      },
+      {
+        "title": "Restarting Collapsed Robot Training Runs",
+        "credit": "Study I led with four teammates",
+        "text": "We took 20 collapsed robot-training checkpoints and restarted them 720 times under different fixes. None of the 313 restarts that never had a success solved the task. On one checkpoint, keeping its own stored experience solved 0 of 10 restarts. Swapping in another run's experience, which also held no successes, solved 9 of 10, so for that run the problem sat in its data."
+      },
+      {
+        "title": "AdaptRAG: Routing Checks on Retrieved Answers",
+        "credit": "Study with a team of five",
+        "text": "When a model answers from retrieved documents, an untrained router picks a sentence check or a costlier claim check. On 1,000 HotpotQA questions, 23.2% went to the claim check. Unsupported flags fell from 24.8% to 19.4%. On model-assisted labels, those flags barely beat chance (F1 0.52 versus 0.497), so this is a checker result rather than proof of fewer wrong answers."
+      }
+    ]
+  },
+  "link_labels": {
+    "paper": "Paper",
+    "poster": "Poster",
+    "project": "Project",
+    "code": "Code",
+    "chapter": "Chapter",
+    "site": "Site",
+    "note": "Note"
+  },
+  "software": {
+    "heading": "Software",
+    "items": [
+      {
+        "text": "Browser agents test websites and write bug reports from console logs, network traces, and screenshots. I have worked on this tool since 2025."
+      },
+      {
+        "text": "Built for the Bharti Airtel Foundation Hackathon, it adds scheduling, calendar sync, and video to a teaching platform used by over 100 schools."
+      },
+      {
+        "text": "Built at neatHack in October 2026, this agent updates live Postgres schemas in small steps, backs off on locked rows, and needs checks and SQL approval before dropping columns."
+      },
+      {
+        "text": "Built in November 2026, this agent skill finds unneeded feature flags, removes the dead code, and opens a pull request once the tests pass."
+      },
+      {
+        "text": "This November 2026 team project turns a single phone video of a room into a 3D scene you can walk through in a browser."
+      }
+    ]
+  },
+  "experience": {
+    "heading": "Experience",
+    "items": [
+      {
+        "when": "May to Jul 2026",
+        "role": "Business Analyst Intern, Flipkart (Bangalore)",
+        "text": "Built a fraud-detection platform mapping orders to over 1.8 million map cells and flagging clusters of suspicious activity."
+      },
+      {
+        "when": "Dec 2025 to May 2026",
+        "role": "Research Intern (Healthcare AI), Plaksha University",
+        "text": "Worked with Sunita Chauhan on methods for pulling findings out of radiology reports and following them across visits."
+      },
+      {
+        "when": "Jun to Aug 2025",
+        "role": "Student Intern, Plaksha University",
+        "text": "Built a tool with Anish Roy Chowdhury that finds gaps between two syllabuses for students joining in later years."
+      },
+      {
+        "when": "May to Jun 2025",
+        "role": "Junior Teaching Assistant, Young Technology Scholars, Plaksha",
+        "text": "Mentored over 80 high-school students in programming and data analysis."
+      },
+      {
+        "when": "Jun to Sep 2024",
+        "role": "Research Assistant, Plaksha University",
+        "text": "Collected and cleaned web data for economics research at the Lab for Economic Behaviour in Organisations."
+      }
+    ],
+    "also": "I have been a student member of Plaksha's AI Committee since January 2026. In 2022, I founded Wings of Fire, a student charity club in Karnal. I took first place in the 2025 Predli AI Case Study Competition and was a 2023 Rise for the World finalist. That placed me in the top 500 of 14,000 applicants."
+  },
+  "notes": {
+    "heading": "Notes",
+    "intro": "Four short notes on measurement and failure modes from my work, each focused on one problem we ran into.",
+    "items": [
+      {
+        "title": "How One Scoring Rule Doubled Our Score",
+        "summary": "Scoring the same radiology extractions under different body-site rules moved our score from 0.322 to 0.645, and showed why source quotes alone miss errors.",
+        "body": [
+          {
+            "p": "Suppose a radiology report describes a nodule in the right lower lobe, and our model writes down \"lung\". Do you give it credit? \"Lung\" gets the organ right. But if the patient has two nodules in that lung, I'm still left wondering which one grew."
+          },
+          {
+            "p": "That question came up while Saksham Bali, Sunita Chauhan, Anish Roychowdhury, and I were building FindingFrame. Our system uses a language model to extract each clinical finding along with the sentence it came from, then relies on plain code to track those findings across visits. We graded the pipeline on 300 reports from 30 patients. To count as right, all six fields of a finding had to match."
+          },
+          {
+            "h": "Four ways to grade the same predictions"
+          },
+          {
+            "p": "When we scored one fixed set of model outputs under different rules for matching body sites, the overall number doubled. Requiring the exact words from the reference answer gave 0.322. Matching through a list of known site names moved the score to 0.487."
+          },
+          {
+            "p": "Loosening the rule further pushed the numbers higher without changing a single prediction. Grouping sites by organ family reached 0.563. Taking the organ directly from the type of metastasis reached 0.645, which is the headline number in our paper."
+          },
+          {
+            "p": "That fourth rule hides a real mistake. Under it, if the model calls a finding a liver metastasis and lists the spleen as the body site, the scorer takes the organ from \"liver metastasis\" and marks the answer right. A rule meant to forgive minor wording differences ended up forgiving a wrong organ."
+          },
+          {
+            "h": "A real quote can still back a wrong claim"
+          },
+          {
+            "p": "We saw a related gap when we checked the pipeline on two outside chest X-ray sets. Over 96% of the source sentences the model copied actually appeared in the original report. Looking only at that citation rate, the pipeline seems grounded."
+          },
+          {
+            "p": "Checking the extracted fields told a different story. Across those datasets, the finding's type, place, and side matched far less often, at 0.20 and 0.15. Part of that gap comes from how those datasets record place, which differs from ours. The strict score is still the result: a finding can carry a real sentence and still be wrong."
+          },
+          {
+            "h": "What is still open"
+          },
+          {
+            "p": "Our 300-report evaluation has clear boundaries. All 30 patients were seen while we built the pipeline, and we wrote the reference answers ourselves. We still do not know how these scores behave on unseen longitudinal oncology records graded by clinicians."
+          },
+          {
+            "p": "We also lack a clean body-site rule that forgives harmless rewording without blurring separate nodules or excusing a wrong organ. Until a check verifies that the quoted sentence supports every extracted field, a high source-match rate remains an incomplete guard."
+          }
+        ]
+      },
+      {
+        "title": "When a Hand-Written Rule Beat Our Language Models",
+        "summary": "I built H1 to separate strong language models from weak ones on lesion linking, then watched a plain rule beat both models we tested.",
+        "body": [
+          {
+            "p": "In October 2026, I finished designing H1, a public benchmark made of 400 made-up patient histories. Each history gives a system a set of lesion mentions across visits and asks which mentions belong to the same lesion. I expected the benchmark to separate strong language models from weaker ones."
+          },
+          {
+            "p": "Before treating the model scores as a ranking, we wrote a rule by hand using only the public task description. That rule scored 0.955. Both language models we ran finished behind it, scoring 0.888 and 0.817."
+          },
+          {
+            "h": "Why I dropped the leaderboard label"
+          },
+          {
+            "p": "A score of 0.888 looks reasonable when you only compare one language model against another. Put next to 0.955 from a hand-written rule, the meaning flips. Explicit logic already solves nearly the whole task, while the models still miss cases that a plain rule handles cleanly."
+          },
+          {
+            "p": "Instead of burying that baseline, I put it in H1's README under \"Read this first\" and labelled the release as a diagnostic rather than a leaderboard. A leaderboard invites readers to treat higher model scores as proof that one model understands the task better than another. A diagnostic has a narrower job: it surfaces linking mistakes a model still makes even when the task is regular enough for a hand-written rule to win."
+          },
+          {
+            "h": "What the benchmark leaves out"
+          },
+          {
+            "p": "Part of the reason a plain rule did so well sits in how H1 is structured. The records are already handed to the system as structured mentions. Because the text has already been turned into fields, H1 tests linking on its own and leaves out the work of reading raw radiology reports."
+          },
+          {
+            "p": "That isolation is useful when you want to inspect linking logic without blaming extraction mistakes. At the same time, it means a high score on H1 says nothing about how well a system pulls findings out of real radiology prose."
+          },
+          {
+            "h": "Try a rule first, and what stays open"
+          },
+          {
+            "p": "The main lesson from H1 is to build a rule with no model before trusting a model's score on any new benchmark. Writing a rule from the public task description is cheap, and it immediately tells you whether the benchmark requires a learned model at all."
+          },
+          {
+            "p": "What remains unknown is where that rule stops working on real radiology reports. Because H1 relies on 400 made-up histories with pre-structured records, it cannot tell us how fast hand-written linking breaks down once mentions come straight from clinical text. Designing a public linking test that includes reading reports, while keeping clear ground truth for lesion identity, is still an open problem."
+          }
+        ]
+      },
+      {
+        "title": "What the Average Hid in Our Robot Training Runs",
+        "summary": "Plotting robot training runs individually exposed a failing exploration setting hidden by averages, and 720 restarts traced the collapse back to stored data.",
+        "body": [
+          {
+            "p": "While I was analysing 128 simulated robot-training runs with an AI assistant, it kept averaging the curves together. Those averages hid what was happening inside individual runs, so I asked it to plot each run on its own."
+          },
+          {
+            "p": "The runs used SAC, a common method for training robots by trial and error across five simulated tasks, with teammates building two of the experiments. SAC maintains a number it adjusts by itself to set how much the robot explores, called the entropy coefficient. Once every run had its own line, the harder tasks split apart. In some failing runs that number dropped close to zero, and in others it shot above 9. Averaging the two opposite failures had cancelled them out."
+          },
+          {
+            "h": "An early split, and its boundary"
+          },
+          {
+            "p": "Runs that solved the task kept the entropy coefficient in a tight band, between 0.02 and 0.25. On the hardest tasks, good and failing runs had mostly split onto separate paths by 200,000 to 300,000 steps, before their reward curves came apart. One run in the figure breaks the pattern: it sat among the failures until about 900,000 steps, then recovered and solved the task. Looking at finished runs, the final value matched the outcome in 23 of 24 cases."
+          },
+          {
+            "p": "That match is easy to overread. Because it looks at the final value, it only describes finished runs and does not prove that halting a run early saves compute. Simply removing the self-adjusting mechanism failed badly too: replacing it with a fixed schedule cut final reward by up to 98% on pick-and-place."
+          },
+          {
+            "h": "Tracing collapse to stored experience"
+          },
+          {
+            "p": "To see what keeps a collapsed run stuck, four teammates and I ran a restart study. We took 20 collapsed checkpoints and restarted them 720 times under different fixes. None of the 313 restarts that never had a single success ever solved the task."
+          },
+          {
+            "p": "One checkpoint showed where the problem sat. Restarting it with its own stored experience solved 0 of 10 runs. Clearing that experience raised the count to 4 of 10. Swapping in another run's stored experience, which held no successes either, solved 9 of 10. Even without successful examples, another run's data let training recover, pointing straight to the collapsed run's own data."
+          },
+          {
+            "h": "What is still open"
+          },
+          {
+            "p": "We tested a stopping rule by replaying it on the restart logs. It would have saved 24.6% of restart compute. That saving came at a cost, losing 7 of 120 solves, and the trade-off is measured only in replay."
+          },
+          {
+            "p": "We still do not know how a live stopping rule behaves during fresh training on new tasks, or what exact property inside a collapsed run's stored experience makes it worse than another run's zero-success data."
+          }
+        ]
+      },
+      {
+        "title": "When Fewer Flags Only Means a Different Checker",
+        "summary": "Routing answers from sentence checks to claim checks cut unsupported flags sharply on comparison questions, yet the flags themselves barely beat chance.",
+        "body": [
+          {
+            "p": "Suppose a language model uses retrieved documents to answer a comparison question, such as \"Are both X and Y ...?\". Even when the model's sentence is right, no single retrieved passage supports both halves of it. A checker that tests whole sentences against passages flags that correct answer as unsupported."
+          },
+          {
+            "p": "Our team of five looked at this problem in AdaptRAG. When a model answers from retrieved documents, you can check each sentence cheaply, or you can break the answer into smaller claims and check each claim at higher cost. We built a small router with no training to decide which answers should go to the claim check."
+          },
+          {
+            "h": "Where the drop in flags came from"
+          },
+          {
+            "p": "We tested the router on two question datasets of 1,000 questions each. On HotpotQA, the router sent 23.2% of answers to the costly claim check. Across that dataset, the share of answers flagged as unsupported fell from 24.8% to 19.4%."
+          },
+          {
+            "p": "The second dataset, 2WikiMultiHopQA, showed what drove the change. Nearly all of the gain came on comparison questions, where one sentence joins facts from separate passages. For those questions, the flagged share dropped from 54.9% to 33.9%. Splitting the sentence into claims stopped the checker from penalising an answer just because its evidence sat in separate passages."
+          },
+          {
+            "h": "Checking the checker itself"
+          },
+          {
+            "p": "At that stage, a lower flag rate can look like proof that the system produces better answers. Before drawing that conclusion, we checked how reliable the flags were. We took 50 answers and labelled them with a model's help to test whether the flags actually caught unsupported claims."
+          },
+          {
+            "p": "The flags barely beat chance. They scored an F1 of 0.52, compared to 0.497 for a chance baseline. When the flagger itself sits near chance, a drop in flags measures how the checker reacts to question structure rather than proving that fewer answers were wrong."
+          },
+          {
+            "h": "What is still open"
+          },
+          {
+            "p": "Our reliability check was small and had its own limit: it covered 50 answers and leaned on a model's help instead of human judges. We still do not know how much true factual error changes when a router mixes sentence checks with claim checks."
+          },
+          {
+            "p": "We also do not know how strong a lightweight checker must be before a fall in its flag rate can be trusted as a measure of answer quality. Until the checker separates right answers from wrong ones well above chance, fixing its blind spots only tells you about the checker."
+          }
+        ]
+      }
+    ]
+  },
+  "older": {
+    "heading": "Earlier build notes",
+    "intro": "Earlier build notes from 2025 and 2026, left as they were, covering Bugzer, syllabus gaps, spreadsheet summaries, and experiment planning."
+  },
+  "footer": {
+    "updated": "Updated December 2026"
+  }
+}

@@ -1,40 +1,23 @@
-# Sher Partap Singh
+# sher110106.github.io
 
-Personal research portfolio for Sher Partap Singh, an AI researcher-engineer at Plaksha University. The site covers trustworthy AI, clinical NLP, language-model evaluation, reinforcement-learning diagnostics, agent systems, and education projects.
+Personal website of Sher Partap Singh: a one-page homepage and a few research notes. Next.js static export, no client-side code of its own.
 
-The homepage is a chapter-based horizontal narrative on desktop and a stacked reading experience on mobile. `/writing` contains ten complete project and research field notes. The site also hosts a downloadable résumé at `/resume.pdf`.
+## Edit
 
-## Local development
+- `src/data/site.json`: every sentence on the homepage and in the four research notes.
+- `src/data/links.ts`: paper titles, authors, links and which figure goes with which entry.
+- `src/components/Figure.tsx`: the small figures, drawn from published numbers. `src/data/alpha.json` comes from the public
+  [sac-alpha-success-signal](https://github.com/Sher110106/sac-alpha-success-signal) logs.
+- `src/data/essays.ts` and `src/data/writeups.ts`: the older build notes.
+- `public/resume.pdf`: the CV.
+
+## Run and publish
 
 ```bash
 npm install
-npm run dev
+npm run dev        # http://localhost:3000
+npm run lint && npx tsc --noEmit
+npm run deploy     # builds, then replaces the published files in the repository root
 ```
 
-Open `http://localhost:3000`.
-
-## Verification
-
-```bash
-npm run lint
-npx tsc --noEmit
-npm run build
-```
-
-The production build uses Next.js static export and writes the deployable site to `out/`.
-
-## Content map
-
-- `src/data/content.ts`: profile, experience, projects, research, leadership, and contact information
-- `src/data/essays.ts`: writing-index metadata
-- `src/data/writeups.ts`: complete field-note content
-- `public/projects/`: generated editorial research illustrations
-- `public/resume.pdf`: current downloadable résumé
-
-## Deployment
-
-```bash
-npm run deploy
-```
-
-This builds the static export and copies it to the repository root for GitHub Pages.
+GitHub Pages serves the root of `main`, so commit and push after `npm run deploy`. Fonts are Source Serif 4 and Source Sans 3 (SIL Open Font License).

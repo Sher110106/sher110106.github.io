@@ -1,176 +1,88 @@
-import Link from "next/link";
-import Image from "next/image";
-import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { projects } from "@/data/content";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import copy from "@/data/site.json";
 import { essays } from "@/data/essays";
+import { figureCaption, noteFigure, noteSlugs, olderSlugs } from "@/data/links";
 import { writeups, type WriteupSection } from "@/data/writeups";
-import { PipelineDiagram } from "@/components/writing/PipelineDiagram";
-import { SchemaCard } from "@/components/writing/SchemaCard";
-import { DataTable } from "@/components/writing/DataTable";
-import { TraceBlock } from "@/components/writing/TraceBlock";
+import { Figure } from "@/components/Figure";
+import { curl } from "@/lib/text";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+export const dynamicParams = false;
+
 export function generateStaticParams() {
-  return projects
-    .filter((p) => p.writeupSlug)
-    .map((p) => ({ slug: p.writeupSlug }));
+  return [...noteSlugs, ...olderSlugs].map((slug) => ({ slug }));
+}
+
+function find(slug: string) {
+  const i = (noteSlugs as readonly string[]).indexOf(slug);
+  if (i >= 0) return { title: copy.notes.items[i].title, summary: copy.notes.items[i].summary, note: copy.notes.items[i] };
+  const e = essays.find((x) => x.slug === slug);
+  return e && { title: e.title, summary: e.summary, date: e.date };
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const essay = essays.find((candidate) => candidate.slug === slug);
-  if (!essay) return {};
-  return {
-    title: `${essay.title} | Sher Partap Singh`,
-    description: essay.summary,
-  };
+  const f = find((await params).slug);
+  return f ? { title: `${f.title} | Sher Partap Singh`, description: f.summary } : {};
 }
 
-function renderSection(section: WriteupSection, i: number) {
-  switch (section.type) {
+function section(s: WriteupSection, i: number) {
+  switch (s.type) {
     case "heading":
-      return (
-        <h2 key={i} className="font-mono text-xl md:text-2xl font-light tracking-tight text-text-primary mt-12 mb-6 leading-snug">
-          {section.content}
-        </h2>
-      );
+      return null;
     case "subheading":
-      return (
-        <h3 key={i} className="font-mono text-sm font-medium text-accent-amber tracking-wider uppercase mt-10 mb-4">
-          {section.content}
-        </h3>
-      );
+      return <h2 key={i}>{s.content}</h2>;
     case "text":
-      return (
-        <p key={i} className="font-sans text-[15px] text-text-muted leading-[1.8] mb-5">
-          {section.content}
-        </p>
-      );
     case "blockquote":
-      return (
-        <blockquote key={i} className="border-l-2 border-accent-amber/40 pl-5 my-6 italic font-sans text-sm text-text-muted leading-relaxed">
-          {section.content}
-        </blockquote>
-      );
     case "callout":
-      return (
-        <div key={i} className="my-6 p-4 bg-accent-amber/5 border border-accent-amber/20 rounded-lg font-sans text-sm text-text-muted leading-relaxed">
-          {section.content}
-        </div>
-      );
+      return <p key={i}>{s.content}</p>;
     case "list":
-      return (
-        <ul key={i} className="space-y-3 my-6">
-          {section.items.map((item, j) => (
-            <li key={j} className="font-sans text-[15px] text-text-muted leading-relaxed pl-6 relative">
-              <span className="absolute left-0 top-0 text-accent-amber">—</span>
-              {item}
-            </li>
-          ))}
-        </ul>
-      );
+      return <ul key={i}>{s.items.map((x) => <li key={x}>{x}</li>)}</ul>;
     case "pipeline":
-      return <PipelineDiagram key={i} title={section.title} stages={section.stages} />;
+      return <ol key={i} className="flow" aria-label={s.title}>{s.stages.map((x) => <li key={x.label}><b>{x.label}</b>{x.sublabel && <span>{x.sublabel}</span>}</li>)}</ol>;
     case "schema":
-      return <SchemaCard key={i} title={section.title} fields={section.fields} />;
+      return (
+        <div key={i} className="tw"><table><thead><tr><th>Field</th><th>Values</th></tr></thead><tbody>
+          {s.fields.map((f) => <tr key={f.name}><th scope="row">{f.name}</th><td>{f.values}</td></tr>)}
+        </tbody></table></div>
+      );
     case "table":
       return (
-        <DataTable
-          key={i}
-          title={section.title}
-          columns={section.columns}
-          rows={section.rows}
-          caption={section.caption}
-        />
+        <div key={i} className="tw"><table><thead><tr>{s.columns.map((c) => <th key={c.key}>{c.header}</th>)}</tr></thead><tbody>
+          {s.rows.map((r, j) => <tr key={j}>{s.columns.map((c) => <td key={c.key}>{r[c.key]}</td>)}</tr>)}
+        </tbody></table></div>
       );
     case "trace":
-      return <TraceBlock key={i} title={section.title} lines={section.lines} />;
-    default:
-      return null;
+      return <ul key={i}>{s.lines.filter((l) => l.text).map((l) => <li key={l.text}>{l.text}</li>)}</ul>;
   }
 }
 
-export default async function WritingPage({ params }: PageProps) {
+export default async function Note({ params }: PageProps) {
   const { slug } = await params;
-
-  const project = projects.find((p) => p.writeupSlug === slug);
-  if (!project) notFound();
-
-  const writeup = writeups[slug];
-  const essay = essays.find((candidate) => candidate.slug === slug);
-  if (!writeup) notFound();
-
+  const f = find(slug);
+  if (!f) notFound();
   return (
-    <main id="main-content" className="max-w-3xl mx-auto py-32 px-6 sm:px-8">
+    <main className="page note">
       <article>
-        <header className="mb-12">
-          <div className="flex items-center gap-3 mb-4">
-            <span className="font-mono text-[10px] text-accent-amber tracking-wider uppercase">
-              {essay?.type.replace("-", " ") ?? "Field note"}
-            </span>
-            <span className="text-border-subtle">·</span>
-            <span className="font-mono text-[10px] text-text-dim">{project.period}</span>
-          </div>
-          <h1 className="font-sans text-4xl md:text-6xl font-medium tracking-[-0.045em] leading-[1.02] text-text-primary mb-5 text-balance">
-            {essay?.title ?? project.title}
-          </h1>
-          <p className="font-sans text-lg text-text-muted font-light leading-relaxed text-pretty">
-            {essay?.summary ?? project.subtitle}
-          </p>
-          <div className="mt-5 font-mono text-[10px] text-text-dim">
-            {project.title} · {project.status}
-          </div>
-        </header>
-
-        {project.image && (
-          <figure className="mb-12">
-            <div className="relative aspect-[16/9] overflow-hidden rounded-lg border border-border-subtle bg-bg-code">
-              <Image src={project.image} alt={`Editorial system illustration for ${project.title}`} fill sizes="(max-width: 768px) 100vw, 768px" className="object-cover" priority />
-            </div>
-            <figcaption className="font-mono text-[9px] text-text-dim mt-2">
-              Generated editorial system plate for this project.
-            </figcaption>
-          </figure>
+        <h1>{curl(f.title)}</h1>
+        <p className="sub">{curl(f.summary)}</p>
+        {f.note ? (
+          <>
+            <figure><Figure kind={noteFigure[slug]} /><figcaption>{figureCaption[slug]}</figcaption></figure>
+            {f.note.body.map((b, i) => ("h" in b && b.h ? <h2 key={i}>{curl(b.h)}</h2> : <p key={i}>{curl((b as { p: string }).p)}</p>))}
+          </>
+        ) : (
+          <>
+            <p className="meta">{f.date}</p>
+            {writeups[slug].sections.map(section)}
+          </>
         )}
-
-        <div className="font-sans text-[15px] text-text-muted leading-[1.8]">
-          {writeup.sections.map((section, i) => renderSection(section, i))}
-        </div>
-
-        <div className="my-10 pt-8 border-t border-border-subtle">
-          <div className="font-mono text-[10px] text-text-dim tracking-wider mb-3 uppercase">
-            Stack
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {project.stack.map((tech) => (
-              <span
-                key={tech}
-                className="font-mono text-[10px] text-text-muted border border-border-subtle rounded-sm px-2 py-0.5"
-              >
-                {tech}
-              </span>
-            ))}
-          </div>
-          {project.externalUrl && (
-            <a href={project.externalUrl} target="_blank" rel="noopener noreferrer" className="inline-block mt-5 font-mono text-xs text-accent-amber hover:underline underline-offset-2">
-              Open project source ↗
-            </a>
-          )}
-        </div>
       </article>
-
-      <footer className="mt-12 pt-6 border-t border-border-subtle">
-        <Link
-          href="/writing"
-          className="font-mono text-xs text-accent-amber hover:underline underline-offset-2 transition-colors"
-        >
-          ← All Field Notes
-        </Link>
-      </footer>
+      <p className="back"><Link href="/writing">{copy.notes.heading}</Link></p>
     </main>
   );
 }

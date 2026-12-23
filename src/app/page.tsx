@@ -1,56 +1,108 @@
-"use client";
+import Image from "next/image";
+import Link from "next/link";
+import copy from "@/data/site.json";
+import { EMAIL, ME, noteSlugs, papers, profile, software, studies, type Work } from "@/data/links";
+import { Figure } from "@/components/Figure";
+import { curl } from "@/lib/text";
 
-import { HeroPanel } from "@/components/panels/HeroPanel";
-import { ObserverPanel } from "@/components/panels/ObserverPanel";
-import { BuilderPanel } from "@/components/panels/BuilderPanel";
-import { ResearcherPanel } from "@/components/panels/ResearcherPanel";
-import { FuturePanel } from "@/components/panels/FuturePanel";
-import { PixelProgress } from "@/components/ui/PixelProgress";
-import { useScrollPanel } from "@/hooks/useScrollPanel";
+function A({ href, children }: { href: string; children: React.ReactNode }) {
+  return href.startsWith("/writing") ? <Link href={href}>{children}</Link> : <a href={href}>{children}</a>;
+}
 
-const chapterLabels = ["hero", "observer", "builder", "researcher", "future"];
+function Entry({ work, title, meta, text }: { work: Work; title: string; meta: React.ReactNode; text: string }) {
+  return (
+    <li className="work">
+      <Figure kind={work.figure} />
+      <div>
+        <h3>{work.href ? <A href={work.href}>{title}</A> : title}</h3>
+        <p className="meta">{meta}</p>
+        <p>{curl(text)}</p>
+        <p className="links">
+          {work.links.map(([k, href]) => (
+            <A key={k} href={href}>{copy.link_labels[k]}</A>
+          ))}
+        </p>
+      </div>
+    </li>
+  );
+}
 
 export default function Home() {
-  const { activePanel, containerRef, scrollTo, isDesktop } = useScrollPanel(5);
-
-  const panels = [
-    <HeroPanel key="hero" />,
-    <ObserverPanel key="observer" active={activePanel === 1} />,
-    <BuilderPanel key="builder" active={activePanel === 2} />,
-    <ResearcherPanel key="researcher" active={activePanel === 3} />,
-    <FuturePanel key="future" active={activePanel === 4} />,
-  ];
-
   return (
-    <main id="main-content">
-      {isDesktop ? (
-        <div
-          ref={containerRef}
-          className="flex overflow-x-auto snap-x snap-mandatory h-dvh scroll-smooth"
-          style={{ willChange: "scroll-position", transform: "translateZ(0)" }}
-        >
-          {panels.map((panel, i) => (
-            <div key={i} id={`panel-${i}`} className="snap-start min-w-[100vw] h-dvh overflow-hidden">
-              {panel}
-            </div>
-          ))}
-        </div>
-      ) : (
+    <main className="page">
+      <header className="intro">
         <div>
-          {panels.map((panel, i) => (
-            <div key={i} id={`panel-${i}`}>
-              {panel}
-            </div>
-          ))}
+          <h1>{ME}</h1>
+          {copy.bio.map((p) => <p key={p}>{curl(p)}</p>)}
+          <p className="links">
+            <a href={`mailto:${EMAIL}`}>{copy.links.email}</a>
+            <a href={profile.cv}>{copy.links.cv}</a>
+            <a href={profile.github}>{copy.links.github}</a>
+            <a href={profile.linkedin}>{copy.links.linkedin}</a>
+          </p>
         </div>
-      )}
+        <Image src="/portrait.png" alt={ME} width={470} height={580} priority />
+      </header>
 
-      <PixelProgress
-        total={5}
-        active={activePanel}
-        labels={chapterLabels}
-        onSelect={scrollTo}
-      />
+      <aside className="looking" id="looking">
+        <h2>{curl(copy.looking.title)}</h2>
+        <p>{curl(copy.looking.text)}</p>
+        <p className="mail"><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
+      </aside>
+
+      <section id="research">
+        <h2>{copy.research.heading}</h2>
+        <p className="lede">{curl(copy.research.intro)}</p>
+        <ol className="works">
+          {papers.map((w, i) => (
+            <Entry
+              key={w.title}
+              work={w}
+              title={w.title!}
+              text={copy.papers[i].text}
+              meta={<>{w.authors!.map((a, j) => <span key={a}>{j > 0 && ", "}{a === ME ? <b>{a}</b> : a}</span>)}<br /><i>{curl(copy.papers[i].venue)}</i></>}
+            />
+          ))}
+        </ol>
+      </section>
+
+      <section id="studies">
+        <h2>{copy.studies.heading}</h2>
+        <p className="lede">{curl(copy.studies.intro)}</p>
+        <ol className="works">
+          {studies.map((w, i) => (
+            <Entry key={w.figure} work={w} title={curl(copy.studies.items[i].title)} text={copy.studies.items[i].text} meta={curl(copy.studies.items[i].credit)} />
+          ))}
+        </ol>
+      </section>
+
+      <section id="notes">
+        <h2>{copy.notes.heading}</h2>
+        <ul className="rows">
+          {copy.notes.items.map((n, i) => (
+            <li key={n.title}><Link href={`/writing/${noteSlugs[i]}`}>{curl(n.title)}</Link><span>{curl(n.summary)}</span></li>
+          ))}
+        </ul>
+      </section>
+
+      <section id="software">
+        <h2>{copy.software.heading}</h2>
+        <ul className="rows">
+          {software.map((s, i) => (
+            <li key={s.name}>{s.href ? <A href={s.href}>{s.name}</A> : <b>{s.name}</b>}<span>{curl(copy.software.items[i].text)}</span></li>
+          ))}
+        </ul>
+      </section>
+
+      <section id="experience">
+        <h2>{copy.experience.heading}</h2>
+        <ul className="jobs">
+          {copy.experience.items.map((e) => (
+            <li key={e.when}><span className="when">{e.when}</span><div><b>{curl(e.role)}</b><br />{curl(e.text)}</div></li>
+          ))}
+        </ul>
+        <p className="also">{curl(copy.experience.also)}</p>
+      </section>
     </main>
   );
 }
