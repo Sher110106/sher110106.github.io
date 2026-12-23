@@ -1,0 +1,103 @@
+{
+ "slug": "sac-failure-regimes",
+ "title": "Restarting failed SAC runs from saved checkpoints",
+ "summary": "What 720 continuations from 20 failed robot-learning checkpoints show about first successes, network resets, replay-buffer swaps, and early stopping trade-offs.",
+ "date": "2026",
+ "body": [
+  {
+   "p": "When a Soft Actor-Critic run still sits near zero reward after 200,000 steps, the usual habit is to kill it and launch a fresh seed. With four teammates, I led a study that did the opposite: freeze a failed run on disk and restart it dozens of times from that exact state. Watching those branches unfold separates bad luck from stuck weights and poisoned training data."
+  },
+  {
+   "h": "Branching from one frozen failed checkpoint"
+  },
+  {
+   "p": "Start with one failing run on Meta-World's `pick-place` task, such as seed 18. We ran standard SAC \"scout\" runs on `pick-place` and `push`, marking a run as failed if its evaluation reward at 200,000 steps was 100 or below. At step 200,000, we saved everything on disk: actor and critic weights, the replay buffer, and `alpha`. From that snapshot, we launched many continuations out to 1,000,000 steps, each with a fresh random stream and either no change (control) or one intervention applied once at the branch."
+  },
+  {
+   "p": "Across 20 chosen failed checkpoints (15 on `pick-place` and 5 on `push`), we finished 720 continuations. Branches from one checkpoint share a starting state and are not independent draws. We treated the checkpoint as the unit of analysis and weighted checkpoints equally."
+  },
+  {
+   "p": "Before reading the frozen table, we fixed four labels. A \"spark\" is the first successful training episode, and \"consolidation\" is 50 cumulative successes (we also logged 10 and 100). A \"solve\" means finishing at evaluation reward 500 or above, while a \"relapse\" means hitting 50 successes without finishing solved."
+  },
+  {
+   "h": "Runs without a spark never solve"
+  },
+  {
+   "p": "Across all 720 continuations, 120 solved the task (99 on `pick-place` and 21 on `push`), while 48 relapsed after reaching 50 or more successes. The sharpest boundary in the dataset is whether a restart ever logs one success. Exactly 313 continuations never recorded a single spark, and 0 of those 313 solved the task. Every solve came from the 407 continuations that sparked."
+  },
+  {
+   "p": "Recovery unfolds in stages, and sparks can arrive late: among solves, median wait after branching was 68,000 steps (range 2,000 to 592,000). Only 1 of 181 runs with 1 to 9 successes solved, whereas 111 of 159 reaching 50 successes solved (9 solved without reaching 50). Treat this as an association across 20 chosen checkpoints rather than a universal law."
+  },
+  {
+   "h": "Network resets split by checkpoint"
+  },
+  {
+   "p": "A natural guess is that stuck runs suffer from dead weights, so resetting actor and critic networks while keeping the saved buffer and `alpha` should revive training. Across the 15 checkpoints with both control and full reset, the equal-checkpoint solve difference was +0.107 (95% interval -0.007 to +0.227). Because that interval crosses zero, resets are not shown to improve solves across checkpoints overall."
+  },
+  {
+   "fig": "resets",
+   "caption": "Solve rate at each checkpoint comparing untouched control continuations against full actor-critic resets. Resets lift several checkpoints sharply, leave six stuck at zero, and hurt push seed 5."
+  },
+  {
+   "p": "Reading the figure checkpoint by checkpoint shows why the average stays uncertain. On `pick-place`, resets lifted seed 6 from 1 of 10 to 7 of 10, seed 13 from 0 of 30 to 9 of 30, and seed 14 from 5 of 10 to 8 of 10. Four `pick-place` checkpoints (seeds 12, 17, 18, and 19) stayed at 0 in both arms. On `push`, two checkpoints stayed at 0, seed 1 went from 0 to 1 of 10, seed 0 rose from 7 of 10 to 8 of 10, and seed 5 got worse, dropping from 4 of 10 to 1 of 10."
+  },
+  {
+   "h": "Swapping the replay buffer at checkpoint 18"
+  },
+  {
+   "p": "If fresh networks still fail at checkpoints like seed 18, the suspect is the data they train on. An off-policy learner like SAC stores past experience in a replay buffer, which acts like a scrapbook of past robot attempts flipped through at random on every update. Even when you wipe the weights clean, fresh networks immediately re-learn from those same old pages."
+  },
+  {
+   "p": "Checkpoint 18 (`pick-place` seed 18, where 30 control runs solved 0 times) lets us step through the buffer test rung by rung. Resetting both networks with seed 18's own data solved 0 of 10. Resetting both networks and clearing the buffer so the arm gathers fresh data solved 4 of 10. Resetting both networks and loading a compatible buffer from another post-reset run with zero successes solved 9 of 10."
+  },
+  {
+   "fig": "buffers",
+   "caption": "Solve rates for seven restart recipes at checkpoint 18. Own data solves 0 of 10, clearing hits 4 of 10, and a zero-success foreign buffer reaches 9 of 10, while a 70-success donor drops to 3 of 10."
+  },
+  {
+   "p": "Two further donor arms at checkpoint 18 spoil any neat story about \"better\" data. A donor buffer from a run with 70 successful episodes solved only 3 of 10, far below the zero-success donor's 9 of 10. A buffer from a failed un-reset checkpoint solved 0 of 10 with one spark. A matched un-reset donor with zero successes solved 7 of 10."
+  },
+  {
+   "p": "We tested the zero-success post-reset donor on three stuck checkpoints (`pick-place` seeds 12, 15, and 18), where control solved 0 of 50 and own-buffer reset solved 1 of 30. The foreign buffer solved 8 of 10 at seed 12, 9 of 10 at seed 15, and 9 of 10 at seed 18, totaling 26 of 30. Scope stays narrow: the 0, 4, and 9 ladder is checkpoint 18 alone (clearing ran only at seeds 13 and 18), and 26 of 30 covers three checkpoints. One confound also stays open: both strong donor arms (9 of 10 and 7 of 10) ran on 4 environments at 1.0 update per step. Both weak ones (3 of 10 and 0 of 10) ran on 1 environment at 4.0 updates per step, mixing donor identity with environment count and update ratio."
+  },
+  {
+   "h": "Replaying a spark-based stopping rule"
+  },
+  {
+   "p": "Since unsparked restarts never solved, we tested an early-stopping rule in hindsight on the 720 finished logs. The rule stops any continuation that records no spark by X steps after its branch point. Varying X traces a trade-off between compute that would have been saved and late solves that would have been lost."
+  },
+  {
+   "fig": "stopping",
+   "caption": "Offline replay of stopping continuations with no spark by X post-branch steps across all 720 logs, trading compute that would have been saved against eventual solves that would have been lost."
+  },
+  {
+   "p": "At 400,000 steps after branching, the rule would have saved 24.6% of post-branch compute (95% interval 18.1% to 29.9%) while losing 7 of 120 solves (5.8%, interval 0.8% to 12.8%). All 7 lost solves sparked late, between 424,000 and 592,000 steps after branching. Waiting until 600,000 steps loses zero solves but would have saved only 11.5%. Every figure here is a replay on finished logs, and 400,000 steps is an illustration rather than a law; each team must pick a cutoff from its own cost of a missed solve."
+  },
+  {
+   "h": "Engineering mistakes that changed our numbers"
+  },
+  {
+   "p": "Three mistakes taught us to audit intermediate tables as closely as training code. First, early stopping-rule estimates were wrong: a July check on a stale table gave 37.8% saved for 17.6% of solves lost. Counting from step 0 instead of the branch inflated that to 42.8% for 21.4% lost, and one summary even quoted about 44%. Auditing on the post-branch clock cut it to 24.6%."
+  },
+  {
+   "p": "Second, a shell check with `awk` and `grep` read four donor buffers as having zero successes when one held 70. The CSV logs ended rows with carriage return plus line feed, so shell patterns matched nothing and cost 5 hours of bad launches before Python readers showed the real counts. Third, replay buffers require the same environment count on load as on save, and one mismatch crashed 80 jobs in a single outage. Separately, our event extractor once read running jobs as finished until we required `final_model.zip` before ingesting any run."
+  },
+  {
+   "h": "Limits and what remains open"
+  },
+  {
+   "p": "This study covers two Meta-World tasks, one primary algorithm (SAC), state inputs instead of pixels, and one failure cutoff (reward at most 100 at 200,000 steps). The 20 checkpoints were chosen on purpose, resets carry an interval crossing zero, foreign buffers were tested on only 3 checkpoints, and stopping numbers come from offline replay."
+  },
+  {
+   "p": "Three questions remain open. We still do not know which property of a zero-success foreign buffer restores recovery at stuck checkpoints. Separating donor identity from environment count (1 versus 4) and update ratio (4.0 versus 1.0 updates per transition) needs a factorial test holding both fixed across donors. Finally, the spark-based stopping rule needs a live prospective test with a cutoff set upfront from a concrete compute-versus-recovery trade-off."
+  },
+  {
+   "links": [
+    [
+     "Code and data",
+     "https://github.com/Sher110106/rl-project"
+    ]
+   ]
+  }
+ ]
+}

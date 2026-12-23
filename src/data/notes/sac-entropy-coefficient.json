@@ -1,0 +1,149 @@
+{
+ "slug": "sac-entropy-coefficient",
+ "title": "Reading SAC's entropy coefficient during robot manipulation training",
+ "summary": "How Soft Actor-Critic tunes its own exploration weight on robot tasks, what individual runs show about failure, and why the signal is hard to read early.",
+ "date": "2026",
+ "body": [
+  {
+   "p": "A simulated robot arm learning to pick up a block and carry it to a target can succeed on one random seed and sit near zero reward for a million steps on the next. While investigating why a fixed exploration schedule made that gap worse, we found that Soft Actor-Critic was already adjusting an internal weight whose curve tracked whether each run broke through. Reading that weight one run at a time shows what the algorithm did and where early stopping fails."
+  },
+  {
+   "h": "How SAC tunes its own exploration weight"
+  },
+  {
+   "p": "Our tasks come from Meta-World v3, a benchmark built around a simulated Sawyer arm. Episodes run up to 500 steps with dense rewards for moving closer to the goal. Solved policies on the hard tasks earn 4,500 to 4,900 reward per episode, and the paper counts any episode reaching 500 as a success."
+  },
+  {
+   "p": "Learning from scratch forces the arm to balance exploration against control. Narrow its actions too early and it repeats a safe reach above the table; leave them too random and it fumbles the block. Soft Actor-Critic (SAC) handles this as an off-policy method, storing past transitions in a replay buffer and training on random draws from memory. Instead of maximizing reward alone, SAC maximizes reward plus an exploration weight called `alpha` multiplied by policy entropy, which measures how spread out its actions are."
+  },
+  {
+   "p": "A large `alpha` pays the arm to stay varied, while a small `alpha` lets its actions turn near-deterministic. With `ent_coef='auto'` in Stable-Baselines3, SAC tunes `alpha` by gradient descent to hold entropy near a target equal to minus the action dimension, or -4 here. When entropy drops below that target, the update pushes `alpha` up to widen exploration. When entropy sits above the target, the update pushes `alpha` down."
+  },
+  {
+   "h": "An upside-down ablation and per-run plots"
+  },
+  {
+   "p": "Practitioners usually treat auto-tuned `alpha` as a default knob to replace with a fixed schedule. We started with that view. Mudasir Rasheed built and ran a 64-run ablation across `pick-place` and `peg-insert-side`, testing 8 seeds per condition over 1,000,000 steps. We paired a self-built \"demo reward\" bonus (no human data, rewarding states far from their 5 nearest visited neighbors) with a fixed decay of `alpha` from 0.1 to 0.005 over 500,000 steps. Before starting, we expected both together to win and plain SAC to finish last."
+  },
+  {
+   "p": "The ranking came out upside down: plain SAC beat the fixed schedule on both tasks, and annealing wiped out final solves on `pick-place`. Worse, the ablation wrote `-1.0` instead of logging `alpha` on auto-tuned runs, forcing us to read values back out of saved checkpoints. Akshita Shukla then built a clean observational sweep with analysis and plots by Aryan Chopra, while Mannan Sharma handled dependencies and baseline tests. I worked on environment design, the training pipeline, and analysis."
+  },
+  {
+   "p": "That sweep logged `alpha` every 1,000 steps across 24 runs on the two hard tasks and 24 on three easier ones (`door-open`, `window-open`, and `drawer-close`), plus the 64 ablation runs. I wrote the CAISc 2026 poster alone with heavy AI help across hypothesis, design, analysis, and writing, disclosed in its checklist. Even with clean logs, the AI assistant kept averaging `alpha` across seeds, hiding the split because failed runs drifted in opposite directions. Only when I asked for one line per run did the pattern appear."
+  },
+  {
+   "h": "Every hard run dives before it splits"
+  },
+  {
+   "p": "On the three easier tasks, every run solves without splitting. All 24 finish above 500 (lowest final evaluation 1,667), with first training successes between 500 and 28,000 steps."
+  },
+  {
+   "p": "On the two hard tasks, every run dives first. All 24 seeds start near 0.76 at step 1,000 and fall under 0.005 between steps 18,000 and 25,000. For the first 20,000 steps, seeds that will solve look identical to seeds that will fail. Solved runs do not hold a steady moderate `alpha` throughout; every hard run enters the collapse zone first."
+  },
+  {
+   "fig": "alpha-pick",
+   "caption": "Per-run alpha curves for all 12 pick-and-place seeds over 1,000,000 steps. Every run dives under 0.005 early; solved runs climb back into a middle band, two stay near zero, and one shoots past 9."
+  },
+  {
+   "p": "Runs that succeed climb back out, each on its own clock. Across solved hard-task runs, the last step under 0.005 spans from 99,000 (`pick-place` seed 7) to 624,000 (`peg-insert` seed 9). Three `peg-insert` seeds stay under 0.005 for 448,000 to 592,000 logged steps and still solve. In each case, `alpha` climbs once successes arrive."
+  },
+  {
+   "p": "Four of the five failed runs never settle back in that band, and they split to opposite edges. Three collapse runs (`peg-insert` seed 4 and `pick-place` seeds 3 and 6) stay under 0.005 for over 900 of 1,000 logged points, end between 0.0006 and 0.0015, and log zero training successes. One run explodes upward: `pick-place` seed 1 dives to 0.004 by step 100,000, passes 0.69 at 300,000, and peaks at 11.3 near 956,000. It finishes at 9.195 with zero training successes, its best episode stopping at 495."
+  },
+  {
+   "fig": "alpha-peg",
+   "caption": "Per-run alpha curves for all 12 peg-insertion seeds over 1,000,000 steps. Every seed dips under 0.005 early; eleven climb back into a moderate band while seed 4 stays near zero throughout."
+  },
+  {
+   "h": "Final alpha against the paper's labels"
+  },
+  {
+   "p": "At step 1,000,000, solved hard-task runs under the paper's labels end with `alpha` between 0.017 and 0.184. The band `0.005 < alpha < 1.0` matches the paper's labels on 23 of 24 runs, whereas a low-end rule misses the exploding seed and gets 22 of 24. Judged only by the last evaluation score, the count is 21 of 24."
+  },
+  {
+   "p": "The single miss under the paper's labels, `pick-place` seed 4, shows what an endpoint check can hide. Until about step 890,000, seed 4 sat with the collapse failures: `alpha` spent 700 of 1,000 logged points below 0.005, dipping under for the last time at step 899,000. Across its first 1,781 training episodes, mean reward was 17.6 and no episode topped 321. Then at step 891,500 it scored its first training success at reward 588."
+  },
+  {
+   "p": "Seed 4 was recovering fast when the budget ended. Seventy-seven of its remaining 218 episodes succeeded, including 50 of the final 100, ending at reward 2,408 at step 999,500. Alongside them, `alpha` rose from 0.0054 at 900,000 steps to 0.053 at 1,000,000. Deterministic evaluation stayed jumpy, hitting 2,519 at step 970,000 before landing at 10.7 on the final check. That final 10.7 is why the paper labelled seed 4 failed, even though training showed late recovery cut short at one million steps."
+  },
+  {
+   "h": "How early the threshold actually works"
+  },
+  {
+   "p": "Final `alpha` only describes finished runs. How early the same band flags failures is a separate matter. The poster suggested checking `0.005 < alpha < 1.0` around 300,000 to 400,000 steps, so I replayed that rule across the 24 hard-task runs (19 solved and 5 failed under the paper's labels)."
+  },
+  {
+   "table": {
+    "head": [
+     "Step checked",
+     "Failed runs flagged (of 5)",
+     "Solved runs wrongly stopped (of 19)"
+    ],
+    "rows": [
+     [
+      "200,000",
+      "3",
+      "9"
+     ],
+     [
+      "300,000",
+      "4",
+      "4"
+     ],
+     [
+      "400,000",
+      "5",
+      "4"
+     ],
+     [
+      "600,000",
+      "5",
+      "0"
+     ]
+    ],
+    "caption": "Replaying the 0.005 to 1.0 alpha rule at earlier steps on the 24 hard-task runs against the paper's labels."
+   }
+  },
+  {
+   "p": "At 200,000 steps, nearly half of eventual solves still sit under 0.005. At 300,000 steps, 4 of the 19 runs that later succeed would be stopped by the rule. Reward moves earlier too: 12 of 19 solved runs logged a first training success by 300,000 steps (median 224,000), and median first evaluation at or above 500 arrived at 340,000. No run was stopped live by an `alpha` rule."
+  },
+  {
+   "h": "Fixed annealing against self-tuned alpha"
+  },
+  {
+   "p": "The 64-run ablation shows why fixed decay hit the two hard tasks so differently. Annealing lowered `alpha` in log space from 0.1 to 0.005 by step 500,000 and held it there, on the edge of collapse. On `pick-place`, plain SAC averaged 1,525 final evaluation reward with 3 of 8 seeds above 500 (a fourth peaked at 4,392 before falling to 14). Annealed SAC averaged 33 and annealed-plus-demo averaged 35, with 0 of 8 solving at final evaluation in both groups."
+  },
+  {
+   "fig": "ablation",
+   "caption": "Mean final evaluation reward with the self-adjusting and the fixed schedule (8 seeds each). Fixed annealing breaks pick-and-place while hurting peg-insertion far less."
+  },
+  {
+   "p": "On `peg-insert`, fixed annealing hurt far less: plain SAC led at 3,014 mean final reward (7 of 8 above 500), while annealed SAC reached 2,534 and annealed-plus-demo reached 2,083 (6 of 8 each). Because many `peg-insert` seeds solve earlier, pinning `alpha` at 0.005 did not shut down learning as sharply. Auto-tuned SAC plus the self-built bonus averaged 2,138 (4 of 8 solved) in finished `pick-place` logs, level with or ahead of plain SAC. Results varied too widely between seeds for 8 of them to rank close methods."
+  },
+  {
+   "h": "Limits and what I would test next"
+  },
+  {
+   "p": "These runs do not show that `alpha` causes success or saves compute live. Forcing `alpha` to 0.005 hurts `pick-place`, yet the feedback-loop story stays an untested hypothesis. The sample is narrow: 24 hard-task runs with 5 failures, one codebase (Stable-Baselines3), dense rewards, state inputs, and post-hoc labels. Across 24 ManiSkill3 runs on three tasks, every seed's `alpha` decayed together with rewards flat at 2 to 7, pointing to reward structure as a precondition. In our follow-up restart study, `alpha` also lagged critic blow-ups and was not the lever that revived stuck checkpoints."
+  },
+  {
+   "list": [
+    "Test an `alpha`-responsive schedule that raises exploration only when a seed stalls under 0.005 on `pick-place` and `peg-insert`.",
+    "Test sparse-reward tasks where auto-tuned `alpha` may collapse before any reward arrives, checking whether a warm-start schedule helps.",
+    "Validate the failure modes prospectively on fresh seeds, other SAC codebases, and pixel inputs, with enough runs to measure explosion beyond 1 in 24."
+   ]
+  },
+  {
+   "links": [
+    [
+     "Paper",
+     "https://openreview.net/forum?id=cylPMo1CeZ"
+    ],
+    [
+     "Code and logs",
+     "https://github.com/Sher110106/sac-alpha-success-signal"
+    ]
+   ]
+  }
+ ]
+}

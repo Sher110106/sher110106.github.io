@@ -12,7 +12,7 @@ export interface Work {
   title?: string;
   authors?: string[];
   href?: string;
-  figure: "rules" | "pair" | "alpha" | "h1" | "restarts" | "router";
+  figure: "timeline" | "pair" | "alpha" | "h1" | "restarts" | "router";
   links: [LinkKey, string][];
 }
 
@@ -23,10 +23,10 @@ export const papers: Work[] = [
     title: "FindingFrame: Auditable Longitudinal Memory from Radiology Reports",
     authors: [ME, "Saksham Bali", "Sunita Chauhan", "Anish Roychowdhury"],
     href: PROJECT,
-    figure: "rules",
+    figure: "timeline",
     links: [
       ["project", PROJECT],
-      ["paper", "https://openreview.net/forum?id=XMsMIWPgq8"],
+      ["paper", `${PROJECT}findingframe-genai4health-2026.pdf`],
       ["poster", "https://neurips.cc/virtual/2026/177245"],
       ["note", "/writing/finding-frame"],
     ],
@@ -46,7 +46,7 @@ export const papers: Work[] = [
     links: [
       ["paper", "https://openreview.net/forum?id=cylPMo1CeZ"],
       ["code", "https://github.com/Sher110106/sac-alpha-success-signal"],
-      ["note", "/writing/sac-failure-regimes"],
+      ["note", "/writing/sac-entropy-coefficient"],
     ],
   },
 ];
@@ -82,28 +82,7 @@ export const studies: Work[] = [
 export const software: { name: string; href?: string }[] = [
   { name: "Bugzer", href: "/writing/multi-agent-debugging" },
   { name: "Quad" },
-  { name: "Migration Parachute", href: "https://github.com/Sher110106/migration-parachute" },
-  { name: "Flagsmith flag cleanup", href: "https://github.com/Sher110106/flagsmith-flag-cleanup" },
-  { name: "Namma Space", href: "https://github.com/Sher110106/namma-space" },
-];
-
-// Order matches notes.items in site.json.
-export const noteSlugs = ["finding-frame", "h1-benchmark", "sac-failure-regimes", "adapt-rag"] as const;
-export const noteFigure: Record<string, Work["figure"]> = {
-  "finding-frame": "rules",
-  "h1-benchmark": "h1",
-  "sac-failure-regimes": "alpha",
-  "adapt-rag": "router",
-};
-export const figureCaption: Record<string, string> = {
-  "finding-frame": "One set of predictions, four rules for matching the body site. All six fields must be right.",
-  "h1-benchmark": "Scores on the 400 test histories in H1.",
-  "sac-failure-regimes": "The entropy coefficient in the 12 pick-and-place runs, on a log scale. Each line is one run.",
-  "adapt-rag": "1,000 HotpotQA questions. Grey: sentence checks only. Blue: with the router.",
-};
-export const olderSlugs = [
-  "multi-agent-debugging",
-  "curriculum-gap-analyzer",
-  "autonomous-data-narrator",
-  "experimental-design-assistant",
+  { name: "Migration Parachute", href: "/writing/migration-parachute" },
+  { name: "Flagsmith flag cleanup", href: "/writing/flagsmith-flag-cleanup" },
+  { name: "Namma Space", href: "/writing/namma-space" },
 ];

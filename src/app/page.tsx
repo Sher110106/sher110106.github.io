@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import copy from "@/data/site.json";
-import { EMAIL, ME, noteSlugs, papers, profile, software, studies, type Work } from "@/data/links";
+import { EMAIL, ME, papers, profile, software, studies, type Work } from "@/data/links";
+import { notes, research } from "@/data/notes";
 import { Figure } from "@/components/Figure";
 import { curl } from "@/lib/text";
 
@@ -79,10 +80,11 @@ export default function Home() {
       <section id="notes">
         <h2>{copy.notes.heading}</h2>
         <ul className="rows">
-          {copy.notes.items.map((n, i) => (
-            <li key={n.title}><Link href={`/writing/${noteSlugs[i]}`}>{curl(n.title)}</Link><span>{curl(n.summary)}</span></li>
+          {research.map((n) => (
+            <li key={n.slug}><Link href={`/writing/${n.slug}`}>{curl(n.title)}</Link><span>{curl(n.summary)}</span></li>
           ))}
         </ul>
+        <p className="links"><Link href="/writing">All {notes.length} notes</Link></p>
       </section>
 
       <section id="software">

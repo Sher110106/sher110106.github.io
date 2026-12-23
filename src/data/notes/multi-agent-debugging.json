@@ -1,0 +1,105 @@
+{
+ "slug": "multi-agent-debugging",
+ "title": "Measuring web pages from inside a browser agent",
+ "summary": "How I added page measurements and a fixed report to Steel's surf.new browser agent, traced one checkout test, and learned what that setup costs.",
+ "date": "2025",
+ "body": [
+  {
+   "p": "A web page can look fine in a screenshot while it is broken underneath. A checkout screen can render cleanly while a background script throws errors, a server request stalls, or a form field ships with no label. Bugzer takes a website address and a plain instruction such as \"Test the checkout process\", sends a browser agent across the site, and records what the browser actually experienced."
+  },
+  {
+   "p": "I started from Steel's open-source [surf.new](https://github.com/steel-dev/surf.new), released under the MIT license. That project supplied the chat window, the hosted browser session, the live step stream, and pause and resume. What I added is the measuring inside each page and the report saved at the end."
+  },
+  {
+   "h": "Measuring inside the page instead of guessing"
+  },
+  {
+   "p": "A language model driving a browser sees screenshots and visible text, which hide most things that slow down or break a site. Screenshots never show how long a network lookup took, how large a file was, or whether JavaScript threw an error in the background. Asking a model whether a page felt sluggish only invites guesses."
+  },
+  {
+   "p": "To gather real numbers, I put the measuring code inside the page. Whenever the remote browser loads a page, the server injects a small JavaScript snippet. It wraps how the browser fetches data and logs errors, saving each request's timing, status, and size on the page. Because those hooks run inside the browser, they catch failed requests and script errors even when the model ignores them. Companion tools then read load timings, paint times, and resource sizes straight from the browser's performance records."
+  },
+  {
+   "h": "Following one checkout test from start to finish"
+  },
+  {
+   "p": "No finished run is saved in the repository, so this walkthrough is traced from the code. A person opens the chat window, enters a store's address, and types \"Test the checkout process\". The front end asks Steel to open a remote Chromium browser, then hands the session and instruction to the server. The server clears old measurements for that session, attaches the open-source `browser-use` agent, installs the page listeners, and starts the test."
+  },
+  {
+   "p": "Each step streams back to the chat window live, showing what the agent tried last, what it remembers, and what it plans next. Before clicking a product link, submitting a form, downloading a file, or starting a purchase, the model is told to describe the action and pause until the user clicks resume. Asking before a click is an instruction to the model in the prompt, and the code does not enforce it."
+  },
+  {
+   "p": "On a checkout screen, the agent can run the page checker. That tool scrolls in half-screen steps, takes a screenshot, runs five fixed checks in JavaScript, and returns a plain list of problems. When the agent finishes, the server pours the stored timings, network records, and anomalies into a fixed text template. Formatting the report in plain code keeps the model from inventing or rounding numbers, and missing figures print as `N/A`. Once the chat window sees the report header, the browser saves the conversation to Supabase."
+  },
+  {
+   "h": "Why fixed rules beat model opinion"
+  },
+  {
+   "p": "The page checker relies on five hardcoded rules in JavaScript rather than model opinion. Each rule checks a specific signal inside the live page and flags anything that crosses its line."
+  },
+  {
+   "table": {
+    "head": [
+     "Category",
+     "Rule checked inside the page"
+    ],
+    "rows": [
+     [
+      "Network",
+      "Any resource taking longer than 2 seconds"
+     ],
+     [
+      "Performance",
+      "Page load over 5 seconds, or time to interactive over 3 seconds"
+     ],
+     [
+      "Accessibility",
+      "An image without alt text, or an input, select, or text area without a label"
+     ],
+     [
+      "Layout",
+      "A button, link, input, or select sitting outside the visible screen"
+     ],
+     [
+      "Console",
+      "Any JavaScript error caught by the page error listeners"
+     ]
+    ],
+    "caption": "The five fixed rules checked inside the browser page during a run."
+   }
+  },
+  {
+   "p": "Fixed limits make two runs on the same site comparable. If a page passes on Monday and fails on Tuesday, the site or the network changed, because the rule did not. The cost is bluntness. A heavy checkout page faces the exact same cutoffs as a tiny static page."
+  },
+  {
+   "h": "How one shared controller capped the server"
+  },
+  {
+   "p": "One design choice made the collected numbers easy to reach, at a clear cost. In upstream `surf.new`, each test run gets its own controller so browser sessions stay separate. Once I added the monitoring tools and report builder, every tool needed access to the stored metrics. Instead of threading session state through every layer, I made the whole server share one controller instance and kept the live message queue shared across the server process too."
+  },
+  {
+   "p": "That sets a hard limit. Because one controller and one queue serve the whole process, one server can run only one browser test at a time. A second run started on the same server would share the first run's controller and queue. Fixing it means returning to upstream's design: creating one controller and one message queue per session, and passing each session's store to its tools."
+  },
+  {
+   "h": "What the reports still leave out"
+  },
+  {
+   "p": "Bugzer stops short of a full debugging tool in clear ways. One agent drives the browser and calls the measurement tools, with no separate reviewer and no list of suggested fixes. The saved output holds a metrics report and the step log, so it gives no steps to reproduce a bug. Measurements are stored by page address instead of by step, so nothing ties a specific click to the console error or slow request that followed."
+  },
+  {
+   "p": "The visual checks carry their own sharp limits. The off-screen rule flags any button, link, input, or select outside the current viewport, which also flags ordinary buttons sitting further down a scrollable page. Screenshots taken by the page checker scroll back to the top before snapping, stay in server memory until the next run clears them, and never appear on the saved report page. Without saved runs or a back-end test suite, I still do not know how noisy these fixed rules are on real checkout flows."
+  },
+  {
+   "links": [
+    [
+     "Code",
+     "https://github.com/Sher110106/bugzer_browser"
+    ],
+    [
+     "surf.new by Steel",
+     "https://github.com/steel-dev/surf.new"
+    ]
+   ]
+  }
+ ]
+}

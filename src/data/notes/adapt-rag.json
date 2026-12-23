@@ -1,0 +1,138 @@
+{
+ "slug": "adapt-rag",
+ "title": "Checking retrieved answers by sentence or by claim",
+ "summary": "How we routed retrieved answers between sentence and claim support checks across three benchmarks, what changed in time and flagged share, and what the flags actually measure.",
+ "date": "2026",
+ "body": [
+  {
+   "p": "Take a question from HotpotQA: \"Were Scott Derrickson and Ed Wood of the same nationality?\" A language model answers, \"Yes, both Scott Derrickson and Ed Wood were American, so they were of the same nationality.\" That answer is right, yet an automated checker flagged it as unsupported. In retrieval-augmented generation (RAG), a system fetches text passages and asks a model to answer from them, though the model can still add unbacked details. Shreyansh Singh, Mohak Agarwala, Akshat Mishra, Mukul Jangra, and I built AdaptRAG to see when checking answers claim by claim is worth the cost."
+  },
+  {
+   "p": "Our checker works like a friend checking a citation. It reads one passage and one statement, and says whether the passage backs the statement, contradicts it, or says neither. In language research this is called natural language inference (NLI). We averaged two pretrained inference models without extra training. A statement passes when its backing score reaches 0.5 and its contradiction score stays below 0.5; anything else counts as flagged. Because the models cannot read ten passages at once, we score each statement against one passage at a time and keep the highest match."
+  },
+  {
+   "p": "That per-passage loop explains why the Derrickson and Wood answer failed. One passage says Derrickson is American, another says Wood is American, and neither mentions both men. Checked as one sentence, no passage backs the full claim, so the sentence check flags 100% in 4.5 seconds. Asking GPT-4o-mini to split the sentence into single-fact claims lets each biography match its passage, dropping the flagged share to 33% in 11.5 seconds. We called this a structural false positive. Throughout this note I say \"flagged share\" instead of \"hallucination rate\", because the checker tests passage support rather than truth."
+  },
+  {
+   "h": "A seven-cue rule picks the checking path"
+  },
+  {
+   "p": "Claim checking costs more because it adds a model call to split the answer and scores more pieces. To isolate checking from retrieval errors, GPT-4o-mini answered straight from each dataset's passages. Most questions do not need splitting, because plain lookups sit in one passage. Questions that join two things across passages are the ones where whole-sentence checks go wrong, and you can often see that from the wording. We wrote a rule over seven cues and sent questions scoring at least 1.5, chosen by cross-validation on 1,000 HotpotQA questions, to claims."
+  },
+  {
+   "list": [
+    "Boolean openings (\"are\", \"is\", \"was\", \"did\").",
+    "Conjunction words (\"both\", \"and\", \"either\", \"versus\").",
+    "Extra named entities, counted from capitalised word runs past the first.",
+    "Bridging phrases (\"who also\", \"in the same\", \"of the same\", \"both of\").",
+    "Comparison phrases (\"older\", \"taller\", \"which of\", \"have in common\").",
+    "Multiple clauses, marked by two or more commas.",
+    "A negative penalty for plain lookups (\"who invented\", \"what year did\", \"who wrote\")."
+   ]
+  },
+  {
+   "p": "On the Derrickson and Wood question, the boolean opening adds 1.5 and \"of the same\" adds 1.0. The word \"and\" adds 0.5, and the second named entity adds 0.4. Together they reach 3.4, sending the question to claims."
+  },
+  {
+   "p": "Plain lookups stay on the sentence path. Asking how many seats the Lewiston Maineiacs arena holds triggers no cues and finishes at 0% flagged with the right number, while \"Who invented the telephone?\" hits the lookup penalty. One bug stayed in the code: the conjunction check matches substrings, so \"and\" fires inside \"band\". That bumped \"Which band, Letters to Cleo or Screaming Trees, had more members?\" from 1.3 to 1.8 and sent it to claims. The wrong answer scored 80% flagged under every path anyway."
+  },
+  {
+   "h": "HotpotQA results depend on the counting unit"
+  },
+  {
+   "p": "On 1,000 HotpotQA questions, the router sent 23.2% to claims. Across the full set, the average share of an answer's sentences or claims that the checker could not support fell from 24.8% to 19.4%. Routing sits roughly halfway in cost between sentence checking and all-claim checking."
+  },
+  {
+   "table": {
+    "head": [
+     "Method",
+     "Avg. unsupported share",
+     "Routed to claims",
+     "Relative time"
+    ],
+    "rows": [
+     [
+      "Sentence check",
+      "24.8%",
+      "0%",
+      "1.00x"
+     ],
+     [
+      "Routed (AdaptRAG)",
+      "19.4%",
+      "23.2%",
+      "1.30x"
+     ],
+     [
+      "Claim check on all",
+      "12.1%",
+      "100%",
+      "1.73x"
+     ]
+    ],
+    "caption": "HotpotQA distractor dev (1,000 questions, detection only). Relative time compares mean latency with sentence checking."
+   }
+  },
+  {
+   "fig": "rag-latency",
+   "caption": "Time per question against average unsupported share on 1,000 HotpotQA questions. Routing sits between sentence checking and all-claim checking at 1.30 times the sentence-check time."
+  },
+  {
+   "p": "Answer accuracy stayed level across all three runs. Scoring full sentences against short gold answers needed a second model call to extract a short phrase, which added errors like pulling \"American\" instead of \"yes\" on Derrickson. Optional self-reflection and revision cut accuracy because abstentions score zero, so the main results keep detection alone. Almost all of the drop sat in the routed questions, where unsupported share fell from 39.8% to 14.4% while the rest stayed flat. That claim path took about 2.2 times as long on those questions."
+  },
+  {
+   "p": "The gap narrows sharply under a second way of counting. Counting answers with any flagged part moves the share only from 29.5% to 28.3%. The two counts differ because the checks use different units. A failing one-sentence answer starts at 100% flagged and counts as flagged. Split it into three claims where two pass and one fails, and its flagged share drops to 33% while the answer stays flagged. If a system warns a user or blocks a reply on any flag, the smaller any-flag shift is what matters."
+  },
+  {
+   "h": "Comparison questions drive the 2WikiMultiHopQA change"
+  },
+  {
+   "p": "We ran the same router unchanged on 1,000 questions from 2WikiMultiHopQA, which labels four question types. Because we wrote the cues for HotpotQA wording, this tests transfer across similar phrasing rather than a new domain. Routing sent 16.2% of questions to claims. Overall, the average unsupported share fell from 44.0% to 37.2%."
+  },
+  {
+   "fig": "rag-types",
+   "caption": "Average unsupported share by question type on 1,000 2WikiMultiHopQA questions. Only comparison and bridge-comparison questions drop; compositional and inference questions stay flat because the router almost never sends them to claims."
+  },
+  {
+   "p": "Every point of that drop sat in comparison and bridge-comparison questions. On \"Are North Marion High School (Oregon) and Seoul High School both located in the same country?\", routing cut a right answer's flagged share from 100% to 33%. The same pattern held on the any-flag count with smaller gaps. Compositional and inference questions stayed flat because the router sent almost none to claims."
+  },
+  {
+   "h": "What the flags are worth"
+  },
+  {
+   "p": "A lower flagged share helps only if flags separate wrong answers from right ones, and splitting a sentence can clear a wrong answer. Take \"Are both Cypress and Ajuga genera?\" The gold answer is \"no\", yet the model replied yes and stated that both are genera. Under sentence checking, no passage backed that combined claim, so the checker flagged 100% of the answer. When the router sent it to claims, breaking the sentence apart let the pieces pass on their own, cutting the flagged share to 0% and erasing the warning."
+  },
+  {
+   "p": "To test the flags directly, we drew 50 answers from the routed HotpotQA run, half flagged and half unflagged. Of the 25 flagged answers, 13 were labelled unsupported. Of the 25 unflagged ones, 12 were labelled unsupported. A flag barely separated the two groups, landing near random guessing."
+  },
+  {
+   "p": "Who made those labels matters just as much. They did not come from people; two passes of GPT-4o-mini wrote them using different prompts, with any disagreement marked unsupported. Worse, the script cut each question's passages at 3,000 characters. Across the sample, 49 of the 50 contexts ran longer, so the model saw roughly the first half of the text. Some unsupported labels may simply reflect cut-off evidence. Our flags did not separate the sample, and our labels are too flawed to settle how well the checker works."
+  },
+  {
+   "p": "Outside multi-hop questions, precision broke down further on RAGTruth, an open-ended set of 500 answers where 18.4% are hallucinated. Prompts like \"how do automotive technicians get paid\" matched none of our cues, so the router sent every question to sentence checking, flagging 87% of answers at 0.20 precision. Tuning the cutoff or calibrating on a small batch barely helped, while LettuceDetect, trained on RAGTruth, reached 0.64 precision."
+  },
+  {
+   "h": "Trained routers and an early phrasing bug"
+  },
+  {
+   "p": "We also tested trained routers on automatic labels from our HotpotQA runs, marking a question positive when sentence checking flagged more than 5 percentage points above claim checking. Always answering \"sentence\" scored 74.4% accuracy on those labels, ahead of our hand-written rule at 70.6%. Logistic regression reached 79.2% using mostly boolean, comparison, and single-hop cues while a small DeBERTa model fell to 68.5%, though all three were built and tested on the same 1,000 questions."
+  },
+  {
+   "p": "One early bug showed how sensitive these models are to phrasing. On our first 50-question synthetic set, plain generation scored 0.94 exact match, inflated because the questions came from the same corpus. Turning on sentence checking flagged 64% of those right short answers as contradicted, and abstaining on flags dropped exact match to 0.30. Raising the contradiction cutoff and wrapping bare answers as \"The answer to the question is: X\" brought contradictions to zero."
+  },
+  {
+   "h": "What remains open"
+  },
+  {
+   "p": "Three questions remain open. First, if we swap pretrained inference models for a verifier trained on grounded question answering and judge its flags on full, uncut passages, can precision rise enough for both multi-hop and open-ended tasks? Second, can a stripped-down rule using only boolean, comparison, and single-hop cues transfer to unseen multi-hop datasets without tuning? Third, how does routing behave with live retrieval and other generators? In a 200-question run with Llama-3.1-8B-Instruct, the gap widened sharply. The flagged share was 62.1% with sentence checking and 13.7% with claim checking, leaving open whether that reflects weaker grounding or longer sentences."
+  },
+  {
+   "links": [
+    [
+     "Code",
+     "https://github.com/Sher110106/adv_nlp"
+    ]
+   ]
+  }
+ ]
+}

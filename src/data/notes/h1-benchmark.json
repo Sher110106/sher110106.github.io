@@ -1,0 +1,149 @@
+{
+ "slug": "h1-benchmark",
+ "title": "Building H1, a benchmark for linking lesion mentions",
+ "summary": "Why we built synthetic patient histories to test lesion linking alone, and what two language models and simple rules revealed after we fixed version 1.",
+ "date": "October 2026",
+ "body": [
+  {
+   "p": "Suppose a patient's first scan lists two separate rounded lesions in the liver, and a follow-up scan mentions an unchanged liver mass beside a second rounded mass. Even when every field in both reports is extracted cleanly, something still has to decide which follow-up mention continues which earlier lesion. Linking mentions of the same lesion across visits is FindingFrame's weakest step, yet real radiology reports almost never include ground-truth lesion identifiers written down by clinicians. Without known answers, improving a linker turns into guesswork, so I built H1 to test linking on synthetic patient histories whose true links we know."
+  },
+  {
+   "h": "Why we built synthetic worlds to isolate linking"
+  },
+  {
+   "p": "When real clinical notes lack ground-truth links, you can either have clinicians annotate timelines by hand or generate synthetic histories where the true links are known by construction. We built H1 around the second option. Each synthetic patient history, called a world, spans 3 to 5 reports. Across those visits, a world holds 8 to 14 mentions whose sentences come from templates rather than hospital records, so the benchmark uses no real patient data and carries exact ground-truth labels."
+  },
+  {
+   "p": "We also drew a strict boundary around what H1 measures. Each mention enters the system with its structured fields already filled in (type, place, side, status, and change) alongside its template sentence. The evaluated system never reads raw reports from scratch, which keeps extraction errors out of the linking score. That isolation makes linking failures easy to diagnose, at the cost of telling us nothing about how a system handles real clinical language."
+  },
+  {
+   "p": "Every world asks for two answers, and a concrete example shows the split. Picture two separate lesions sitting in the liver on the same day. Under H1, both mentions belong to one category because they share the same kind of finding, organ, and side, while counting as two entities because they are two physical lesions tracked individually over time. Scoring category and entity separately lets us tell coarse errors (mixing organs or sides) apart from fine-grained tracking errors (swapping or merging two lesions inside one organ)."
+  },
+  {
+   "h": "Closing the single-category hole in version 1"
+  },
+  {
+   "p": "A linking benchmark should catch both splitting one lesion into two tracks and merging distinct findings into one group. While reviewing early outputs from version 1, we found that our first design failed the second check completely. Every test world in version 1 held only one category. A trivial system that put every mention into a single group therefore scored a perfect 1.000 on category."
+  },
+  {
+   "p": "That meant version 1 could penalize a linker that split too much and could never catch one that merged too much. We wrote the flaw down and built version 2 around multi-category worlds instead. Every version 2 world contains two or three categories and pairs the target with a near miss that shares wording, organ, side, or finding type. A linker now has to tell genuine continuations apart from close distractors."
+  },
+  {
+   "p": "To stop a similar blind spot from slipping back in, two trivial baselines now run alongside every evaluation. Putting every mention into one group scores 0.676 on category, while leaving every mention alone scores 0.344. Before running any models on version 2, we wrote down the full evaluation contract covering methods, scores, and comparisons, and deliberately set no pass mark in advance."
+  },
+  {
+   "h": "Eight world families and a worked example"
+  },
+  {
+   "p": "The version 2 test set holds 400 worlds divided evenly into eight families of 50 worlds each. Splitting the benchmark into explicit families stops a single headline average from hiding where a specific linker breaks. Six of those eight families illustrate the main linking cases we wanted to probe:"
+  },
+  {
+   "list": [
+    "Right and left occurrences of the same finding in one patient.",
+    "The same word appearing in two different organs, such as \"lesion\" in a rib and in the liver.",
+    "Different kinds of finding sitting at the same anatomical site.",
+    "Two distinct lesions occupying the same place at the same time.",
+    "A finding that goes away on one scan and comes back later.",
+    "The same site named at two levels of detail, such as a rib followed later by \"an osseous lesion, not further localized\"."
+   ]
+  },
+  {
+   "p": "A real three-visit world from the public development set shows how quickly entity linking becomes ambiguous even on short template sentences. In the first report, \"A rounded lesion is present in the liver.\" appears twice to represent two different liver lesions present on the same day. In the second report, the two mentions read \"The liver mass is unchanged.\" and \"The liver contains a rounded mass.\""
+  },
+  {
+   "p": "Look at what the two scoring levels ask for on those four mentions. At the category level, all four share the same finding family, organ, and side, so grouping them into one category is straightforward. At the entity level, a linker must pair each second-visit mass with one of the two first-visit lesions. Nothing in the sentences says which mass corresponds to which earlier lesion, hinting at an ambiguity ceiling that reappeared in our test runs."
+  },
+  {
+   "h": "How two models and simple rules compared"
+  },
+  {
+   "p": "We evaluated two language models across all 400 test worlds using one pass per world at temperature 0, alongside deterministic rules. DeepSeek v4.1 flash finished every world and scored 0.925 on category and 0.888 on entity. GLM 5.3 flash scored 0.850 on category and 0.817 on entity. Part of GLM's lower score came from running out of token budget, because it answered 342 of the 400 worlds. On the remaining 58 worlds it spent its whole budget on reasoning across all three tries, and those unanswered worlds still count in the total."
+  },
+  {
+   "table": {
+    "head": [
+     "System",
+     "Category",
+     "Entity",
+     "Run notes"
+    ],
+    "rows": [
+     [
+      "DeepSeek v4.1 flash",
+      "0.925",
+      "0.888",
+      "Answered 400 of 400 worlds"
+     ],
+     [
+      "GLM 5.3 flash",
+      "0.850",
+      "0.817",
+      "Answered 342; 58 hit token cap"
+     ],
+     [
+      "FindingFrame linker",
+      "0.947",
+      "0.874",
+      "Run for reference, not ranked"
+     ],
+     [
+      "Simplified strict-side rule",
+      "1.000",
+      "0.927",
+      "Stricter laterality handling"
+     ],
+     [
+      "Hand-written task rule",
+      "n/a",
+      "0.955",
+      "Written from public spec; not released"
+     ]
+    ],
+    "caption": "Category and entity scores across all 400 version 2 test worlds for two language models and three deterministic rules."
+   }
+  },
+  {
+   "p": "The reference rules produced two surprises of their own. Our own FindingFrame linker, run for reference and not ranked, scored 0.947 on category and 0.874 on entity. A simplified version of it that treats side strictly jumped to 1.000 on category and 0.927 on entity, higher than the version we use. A hand-written rule built solely from the public task description scored 0.955 on entity, above every published row, and we kept that rule unreleased."
+  },
+  {
+   "h": "Where rules stay spotless and where models help"
+  },
+  {
+   "p": "Headline totals hide how sharply rules and models diverge across world families. When the same word appeared in two different organs, both models and the exact-key rule all scored 1.000. On left-versus-right worlds, the exact-key rule again held 1.000. Both language models slipped on those straightforward side checks, with DeepSeek falling to 0.872 and GLM dropping to 0.808."
+  },
+  {
+   "fig": "h1-families",
+   "caption": "Entity score by world family for DeepSeek v4.1 flash, GLM 5.3 flash, and an exact-key rule. The rule stays perfect on left-right worlds, while both models lead when a finding resolves and comes back."
+  },
+  {
+   "p": "That ordering flipped wherever the story across visits mattered more than static fields. When a finding resolved and later came back, the exact-key rule fell to 0.819. Both models tracked those recurring histories much better, with DeepSeek at 0.974 and GLM at 0.957. Naming a site at two levels of detail with another organ nearby also hurt the exact-key rule, which dropped to 0.679. On those granularity worlds, DeepSeek held up better at 0.797 while GLM fell to 0.610."
+  },
+  {
+   "p": "Two lesions in the same place at the same time formed a ceiling near 0.80 for every method. The exact-key rule reached 0.801 on that family. DeepSeek landed at 0.787 and GLM finished at 0.782. As the liver-lesion development example suggests, some multi-lesion worlds may simply not be solvable from the words alone, and H1 does not currently flag which worlds have a unique answer."
+  },
+  {
+   "h": "Releasing H1 as a diagnostic tool"
+  },
+  {
+   "p": "Once a hand-written rule outscored both models, releasing H1 as a competitive leaderboard would have given the wrong impression. We released it as a diagnostic instead, with a README section titled \"Read this first\" stating plainly that a simple rule scores higher than the models. That result left me with one working habit for benchmark design: before trusting a model's score on a new task, write the simplest rule you can from the task description and score it first."
+  },
+  {
+   "p": "Test answers stay held back so the benchmark remains reusable. Anyone can run a system on the public inputs and send predictions; the maintainer scores them and posts aggregate totals only. Annotated development worlds ship with the release for local debugging. The pack includes 900 worlds from the first version and 24 from the second. Before publishing, we verified that the public inputs match what the models saw on all 400 of 400 worlds, and that the public scorer reproduces every total to the last digit."
+  },
+  {
+   "p": "H1 leaves several clear limits open. Because sentences come from templates and fields arrive pre-filled, it does not test report reading, clinical accuracy, or how a system behaves on real clinical language. Only two models have been tested so far, with one run each. Identifying which multi-lesion worlds are genuinely solvable from text alone, and testing whether linking gains on H1 carry over to real reports without pre-filled fields, remain open questions."
+  },
+  {
+   "links": [
+    [
+     "H1 project page",
+     "https://sher110106.github.io/findingframe-h1/"
+    ],
+    [
+     "H1 repository",
+     "https://github.com/Sher110106/findingframe-h1"
+    ]
+   ]
+  }
+ ]
+}

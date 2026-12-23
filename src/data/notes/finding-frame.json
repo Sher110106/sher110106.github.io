@@ -1,0 +1,126 @@
+{
+ "slug": "finding-frame",
+ "title": "How FindingFrame came to separate reading from linking",
+ "summary": "How an internship on paired radiology reports grew into a two-stage pipeline, and what testing on internal and outside datasets taught us about site naming and linking.",
+ "date": "2026",
+ "body": [
+  {
+   "p": "A gastric cancer patient can have one lung finding described three ways in a year: \"pulmonary nodule, 8 mm\" on a January CT, \"lung nodule unchanged\" on a July X-ray, and \"RLL mass, progressive disease\" on an October CT. A system that reads one radiology report at a time pulls out three findings with three names and no link between them. That gap started my December 2025 research internship with Sunita Chauhan at Plaksha University, where we asked what changed between two reports of the same patient. The [project page](https://tmc-pi-ten.vercel.app/) explains FindingFrame's method step by step, so this note tells the story behind the design and what testing forced us to rethink."
+  },
+  {
+   "h": "Reading reports in pairs fixed naming first"
+  },
+  {
+   "p": "Our first version, published as a Springer book chapter for IntelliSys 2026, read reports in pairs instead of one at a time. Each report entered the pipeline alongside the report directly before it, and the system labelled every finding as new, unchanged, improved, worsened, or resolved. A size change of more than 10% counted as improved or worsened. To read those reports, 159 hand-written patterns ran first, with a language model covering what the patterns missed. We mapped extracted names to RadLex, a standard radiology dictionary, so \"pulmonary nodule\" from January and \"lung nodule\" from July resolved to the same code instead of looking like unrelated findings."
+  },
+  {
+   "p": "We ran a pilot on five cancer patients comparing paired reading against single-report reading on the same scans. F1 rose for three patients, led by a +0.105 gain on the colon case. Brain and lung saw smaller lifts of +0.029 and +0.028. Stomach (-0.002) and breast (-0.015) fell slightly. Seeing the earlier scan nudged the model to reuse the same label for the same finding, and consistent naming drove most of the gain."
+  },
+  {
+   "fig": "pairs-pilot",
+   "caption": "Change in F1 when reading reports in pairs instead of one at a time across five pilot cancer patients. Colon rose most (+0.105), brain and lung edged up, and stomach and breast fell slightly."
+  },
+  {
+   "p": "Two limits sat inside that pilot from the start. Five patients is a small sample, and the reference answers were mostly written by a language model and checked with scripts, so the score largely measures how well one model agrees with another. Even aside from those labels, paired reading only compares each scan with the scan just before it. Nothing decided whether a mention in the tenth report matched a lesion from the second, and the errors that remained came from findings described indirectly in a later scan or mentions where the side or sub-site was left out."
+  },
+  {
+   "h": "Splitting reading from linking changed the pipeline"
+  },
+  {
+   "p": "FindingFrame came from splitting two jobs that the first version did together. Naming what a report says is a reading job, while deciding which earlier lesion that mention matches is a linking job. We kept the language model on reading and moved linking into fixed code. The full specification lives on the [project page](https://tmc-pi-ten.vercel.app/), so I will focus here on why we made that split and what it cost."
+  },
+  {
+   "p": "For reading, the language model works through a checklist of 20 kinds of finding and writes one record per finding. Each record holds six fields (type, place, side, status, size, and change) together with the source sentence copied word for word. For linking, type, place, and side form a key. Fixed code joins records with the same key across scan dates; if only one track can fit a record, the code joins it there, and if several could fit, it marks the record as ambiguous for a person."
+  },
+  {
+   "p": "Moving linking into fixed code gave us repeatability and direct debugging. Given the same extracted records, the linker always builds the same tracks, and a wrong link points straight to the field that caused it. That choice carried two real costs. First, the language model's reading can still vary from run to run before the linker sees a record. Second, exact keys split a timeline whenever two reports name the same site at different levels of detail."
+  },
+  {
+   "p": "We also added a check on each copied sentence, and its narrow scope matters. It looks at whether the sentence can be found in the report, is readable, mentions the finding, and fits the recorded status. When something fails, the check flags the record and keeps it rather than dropping it. It does not check whether the extracted place, side, size, or change match what the sentence says."
+  },
+  {
+   "h": "Internal evaluation exposed site granularity as the bottleneck"
+  },
+  {
+   "p": "We tested FindingFrame on 300 MIMIC-IV reports from 30 patients, ten reports in a row for each patient. Because we wrote all 1,969 reference records ourselves after seeing every patient while building the system, these numbers describe how FindingFrame behaves on these patients rather than on unseen hospital records. Averaged over patients, FindingFrame reached 0.859 on finding type and 0.758 on type, place, and side together. Getting all six fields right at once dropped to 0.645."
+  },
+  {
+   "p": "Place proved to be the hardest field because reports name the same site at different levels of detail from scan to scan. Take a made-up case our code still gets wrong today: one visit mentions \"metastasis in the liver\", and the next mentions \"hepatic segment 7 metastasis\". Segment 7 is part of the liver, so both records describe the same organ. Our linker has no rule encoding that relationship, so the two keys differ and the code opens a second track."
+  },
+  {
+   "p": "That kind of shift happened often across the 30 patients. In total, 123 tracks were wrongly split into separate timelines. Almost half of those failures, 56 splits in all, came from the same anatomical site being described at different levels of detail across visits. Deterministic keys made the failure easy to count, and they showed how quickly flat location strings fracture on real radiology wording."
+  },
+  {
+   "h": "Outside datasets separated source fidelity from field accuracy"
+  },
+  {
+   "p": "To test FindingFrame against labels written by other groups, we ran it on two outside chest X-ray sets: 150 reports from RadGraph2 and 500 studies from Chest ImaGenome. Finding type held up fairly well at 0.737 on RadGraph2 and 0.782 on Chest ImaGenome. Under the strict rule for type, place, and side together, scores fell to 0.202 on RadGraph2 and 0.152 on Chest ImaGenome. Part of that gap comes from annotation conventions, since both datasets record anatomical sites differently from us."
+  },
+  {
+   "table": {
+    "head": [
+     "Dataset",
+     "Size",
+     "Right type",
+     "Type, place, side (strict)",
+     "Copied sentence in report"
+    ],
+    "rows": [
+     [
+      "RadGraph2",
+      "150 reports",
+      "0.737",
+      "0.202",
+      "Over 96%"
+     ],
+     [
+      "Chest ImaGenome",
+      "500 studies",
+      "0.782",
+      "0.152",
+      "Over 96%"
+     ]
+    ],
+    "caption": "FindingFrame scores on two outside chest X-ray datasets labelled by other groups, under strict site matching."
+   }
+  },
+  {
+   "p": "What stood out most in that outside run was the split between copied sentences and structured fields. Across both datasets, over 96% of copied sentences appeared word for word in the source report even while strict type, place, and side accuracy remained low. A record can carry a real sentence from the scan and still hold the wrong site. Checking that a record has a source and checking that its fields are right are two separate tests."
+  },
+  {
+   "p": "Testing our linking rule on hand-linked chains from the Lunguage dataset (10 patients) showed a similar precision-versus-coverage split. When our key rule proposed a link, it was right 91.9% of the time, yet it found only 28.2% of the true links. Scored out of 100 on those chains, our key rule reached 57.0 overall. A simpler baseline that matched on the main noun reached 75.1."
+  },
+  {
+   "p": "Site granularity also shapes how extraction itself gets measured. Any evaluation has to decide how exact a predicted site must be to count as right, and scoring our single 30-patient prediction set under four levels of exactness spans a wide range. Requiring exact words gives 0.322, and checking against a list of known site names brings it to 0.487. Grouping sites into the same organ family reaches 0.563, while taking the organ from the type of metastasis gives 0.645. That last one is the broadest rule and the one behind the 0.645 above. The workshop paper prints all four, so other people can compare like with like."
+  },
+  {
+   "fig": "rules",
+   "caption": "All-six-fields score on the same 30-patient predictions under four levels of site exactness: exact wording (0.322), known site names (0.487), same organ family (0.563), and organ taken from metastasis type (0.645)."
+  },
+  {
+   "p": "We presented this work as a poster in Sydney on 12 December 2026 with my co-authors Saksham Bali, Sunita Chauhan, and Anish Roychowdhury. Printing all four site rules alongside the outside chest X-ray drop and the Lunguage recall gap kept our evaluation assumptions visible in the main text."
+  },
+  {
+   "h": "What remains open before clinical use"
+  },
+  {
+   "p": "Several concrete questions remain open before this design could be trusted in clinical work. First, we still need to compare a fixed linking rule against a trained linker given the exact same extracted mentions and source sentences, so we can separate reading errors from linking difficulty. Second, no clinician has independently labelled our reference records or built longitudinal timelines from the raw reports without seeing our output; blind radiologist timelines are still missing. Third, we do not claim that this two-stage pipeline beats asking the same language model directly over a patient's report history. Today FindingFrame is a research prototype and is not used in patient care."
+  },
+  {
+   "links": [
+    [
+     "Project page",
+     "https://tmc-pi-ten.vercel.app/"
+    ],
+    [
+     "Workshop paper (PDF)",
+     "https://tmc-pi-ten.vercel.app/findingframe-genai4health-2026.pdf"
+    ],
+    [
+     "Book chapter (Springer)",
+     "https://doi.org/10.1007/978-3-032-35078-7_16"
+    ]
+   ]
+  }
+ ]
+}

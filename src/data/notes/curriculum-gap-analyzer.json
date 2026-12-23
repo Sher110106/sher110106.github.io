@@ -1,0 +1,87 @@
+{
+ "slug": "curriculum-gap-analyzer",
+ "title": "Matching a transfer transcript to a university curriculum",
+ "summary": "How I combined three scores to match transfer transcripts against 50 university courses, list missing core classes, and let an adviser override close calls.",
+ "date": "2025 to 2026",
+ "body": [
+  {
+   "p": "When a transfer student arrives at a new university, an adviser has to decide which required classes the student has already covered and which ones they still owe. Two universities rarely use the same name for the same course, and departments split topics in different ways. I built a browser tool that reads a student's transcript PDF alongside a university course-of-study PDF and compares them against a fixed list of 50 courses at Plaksha University, such as `EC3001` \"Fundamentals in Economics\". It returns suggested matches and missing core courses. The code is not public."
+  },
+  {
+   "p": "Document reading starts right in the browser. The app pulls text straight from each PDF on the client, and only turns pages into images for a vision model when the file is a scan with almost no text. An adviser can save a parsed course-of-study once as a template so later transfer students upload only a transcript. A language model then reads both documents as plain data and turns each student class into a structured record holding the name, grade, evidence quotes, and a short description. Each class is checked against a minimum grade threshold, which defaults to a B."
+  },
+  {
+   "h": "Why one similarity score is not enough"
+  },
+  {
+   "p": "Comparing course titles alone misses equivalent classes taught under different names and confuses unrelated classes that share generic words like \"introduction\". To judge whether a student's class covers a required course, the matcher scores every candidate pair in three different ways."
+  },
+  {
+   "p": "The first score measures closeness in meaning. Turning each course description into a vector embedding puts similar ideas near one another even when the wording changes. That vector score handles paraphrases well, though two broad introductory classes can still look closer in meaning than their technical material warrants."
+  },
+  {
+   "p": "The second score measures shared distinctive words. Using TF-IDF, which rewards rare technical terms and discounts common filler words, it catches shared vocabulary and acts as a cheap early filter so obvious mismatches skip the language model. Shared words still miss equivalent courses written in different terms, so a third score steps in. A chat model reads both descriptions and gives its own rating from zero to one, called the semantic score. In the combined score, closeness in meaning carries 40% of the weight. Shared distinctive words and the model's rating split the rest evenly at 30% each."
+  },
+  {
+   "h": "Following one borderline course pair"
+  },
+  {
+   "p": "For each student class, the highest-scoring catalog course above the default cutoff of 0.6 counts as a match. To see how the pieces interact, take one made-up course pair whose numbers are invented purely to show the arithmetic. Suppose closeness in meaning is 0.72 and shared distinctive words is 0.40. Give the language model's rating 0.65. Combined, those three numbers reach 0.603, which just passes the cutoff."
+  },
+  {
+   "p": "Now follow that same pair along two other paths in the code. If the adviser rejected this pair the last time this transcript was checked, the tool subtracts 0.15 before testing the cutoff, pushing the pair well below 0.6 so it misses. Suppose instead the adviser never rejected it, and the language model call fails mid-run. The code divides the model's missing share between the other two scores, and the exact same pair drops below 0.6 and misses."
+  },
+  {
+   "table": {
+    "head": [
+     "Path",
+     "Formula applied",
+     "Score",
+     "Outcome vs 0.6"
+    ],
+    "rows": [
+     [
+      "Normal run",
+      "0.4(0.72) + 0.3(0.40) + 0.3(0.65)",
+      "0.603",
+      "Matches"
+     ],
+     [
+      "Prior adviser rejection",
+      "0.603 - 0.15",
+      "0.453",
+      "Misses"
+     ],
+     [
+      "Language model call fails",
+      "0.55(0.72) + 0.45(0.40)",
+      "0.576",
+      "Misses"
+     ]
+    ],
+    "caption": "Made-up scores for one course pair showing how an adviser rejection or a failed model call changes the result."
+   }
+  },
+  {
+   "h": "When a failed call quietly flips a match"
+  },
+  {
+   "p": "That third path deserves a closer look. The fallback weights keep a temporary model error from stopping the whole analysis. Since closeness in meaning and shared words were already computed, splitting the missing 30% between them looks reasonable on paper."
+  },
+  {
+   "p": "In practice, re-weighting a close pair quietly changes the answer. Neither the transcript nor the curriculum changed, yet a failed call turned a match into a miss. The code writes the error into a log, while a later review noted that the user saw no warning on screen, and I have not verified whether one was added afterward. A fallback that can change a decision should say so. When one of the three signals is missing, the interface should flag that row as incomplete instead of showing a re-scaled score as if everything succeeded."
+  },
+  {
+   "h": "Keeping the adviser in charge"
+  },
+  {
+   "p": "Every required core course up to the student's target semester with no match lands on the gap list. Overdue core courses rise to high priority, while core classes in topics where the student's grades are weak drop lower so they build foundations first. Still, the adviser decides. The screen gives a ranked list with all three scores visible beside each match, lets the adviser adjust the grade and similarity cutoffs, and exports a PDF summary. Accepting or rejecting a pair saves that decision, so later runs on the same transcript move that pair up or down by 0.15."
+  },
+  {
+   "h": "Three limits of the current tool"
+  },
+  {
+   "p": "Three limits keep this tool at prototype stage. First, it checks transcripts against one fixed list of 50 courses at one university, so supporting another school means building a new curriculum file. Second, topic labels come from simple word matching across twelve hand-written keyword lists, so short tokens like `ai`, `app`, `ui`, and `ml` match inside unrelated words. The prerequisite check is just as rough, looking for words like \"prerequisite\" or \"requires\" or a later semester instead of reading real course chains. Third, nobody has measured how often these matches agree with a human adviser, leaving open how well the 0.6 cutoff and the 0.15 nudge hold up on real students."
+  }
+ ]
+}

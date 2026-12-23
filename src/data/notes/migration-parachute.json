@@ -1,0 +1,71 @@
+{
+ "slug": "migration-parachute",
+ "title": "Migrating a live Postgres table around row locks",
+ "summary": "An agent that migrates a Postgres column in small chunks, waits out row locks, and requires human approval before dropping the old column.",
+ "date": "October 2026",
+ "body": [
+  {
+   "p": "A schema change alters the structure of a database table, such as replacing a text email column with an integer ID pointing to a customers table. Valid SQL can still stall a live service when another session is editing rows in that table. Postgres protects active edits with row locks, so one big update rewriting the whole table must wait for every held lock to clear. Databases cap that wait with a lock timeout; once the clock expires, Postgres cancels the query and rolls back every row copied so far."
+  },
+  {
+   "p": "I built Migration Parachute during neatHack 2026 as a solo Python project to move a table past row locks without letting an agent invent SQL or drop columns alone. Every test ran on a made-up local Postgres fixture of 10,000 orders and 2,000 customers, never on a real database. When one baseline update tries to rewrite that fictional table while a pretend checkout job locks 100 rows for 6 seconds, Postgres hits the timeout and rolls back to zero rows."
+  },
+  {
+   "h": "Copying rows in small chunks"
+  },
+  {
+   "p": "Teams avoid long lock waits by splitting one rewrite into three stages: expand, backfill, and contract. Expand adds the new empty column beside the old one, attaches a dual-write trigger so new writes fill both columns, and builds an index without blocking traffic. Backfill copies older rows in small chunks, committing each chunk in its own short transaction so a timeout drops only that piece. Only after every row matches does contract add the foreign-key and non-null checks without locking the table at once, remove the trigger, and drop the old column. You pay for extra steps and temporary storage while both columns coexist, yet the table stays usable throughout."
+  },
+  {
+   "h": "Following one locked batch"
+  },
+  {
+   "p": "Follow one run of the lock scenario on the made-up 10,000-order fixture. Backfill starts at 2,000 rows per chunk with a 300-millisecond lock budget per statement. Expand finishes first, and the opening chunks copy and commit the first 4,000 orders cleanly. Everything runs smoothly until the cursor reaches row 4,001."
+  },
+  {
+   "p": "Just before the third chunk starts, a separate session acting as a slow checkout job locks 100 rows at that boundary for 6 seconds using real Postgres locks. The third chunk waits until its budget expires and cancels on a lock timeout. Because earlier chunks already committed, no work is lost and those first 4,000 rows stay intact. Before the lock clears, the orchestrator asks Postgres which session holds it and how long that transaction has been open."
+  },
+  {
+   "p": "With that failure recorded, the adaptive policy shrinks the batch and backs off between retries. The chunk drops to 500 rows, then hits the 250-row floor on the next timeout. Between attempts, the wait doubles from 400 milliseconds up to 3,200 milliseconds, with a small seeded jitter so retries do not line up. Across four failed attempts, those waits span the 6-second lock."
+  },
+  {
+   "p": "On the fifth attempt, the checkout lock is gone and the chunk commits cleanly. After four clean chunks in a row, the policy doubles the batch size back up, ending at 1,000 rows per chunk. A separate verifier then checks the whole table in one snapshot and confirms zero missing or mismatched rows. The run halts in a ready state instead of dropping the old column automatically."
+  },
+  {
+   "h": "When the first policy gave up too early"
+  },
+  {
+   "p": "My first policy, `naive-retry/v0`, gave up before the lock cleared. It waited 50 milliseconds and retried the same 2,000-row batch, which can ride out a brief blocker but not a slow one. It spent its retry budget in six failed attempts and paused at 4,000 orders, leaving the table unfinished. In the replay run, those tiny sleeps and lock waits lasted about 2.9 seconds, so the policy gave up halfway through the 6-second lock."
+  },
+  {
+   "p": "The 12-scenario replay suite flagged the bug immediately because `lock_timeout` was the one case that failed. In the next commit, I added live blocker inspection, built the adaptive planner, and made it the default. I first tested that fix against a 3-second lock, where the naive policy paused and the adaptive one finished. Blocker inspection slowed each failed attempt enough that the naive policy could sometimes outlast a 3.5-second lock, so I raised the fault to 6 seconds to make the test harder after the fix."
+  },
+  {
+   "fig": "mp-rows",
+   "caption": "Rows migrated under each policy during the 6-second lock on the made-up 10,000-order fixture. Only adaptive/v1 and DeepSeek V4.1 Flash reach 10,000 rows; naive-retry/v0 pauses at 4,000 and one UPDATE rolls back to 0."
+  },
+  {
+   "p": "Under the 6-second lock, both the adaptive policy and a language-model planner using DeepSeek V4.1 Flash through OpenRouter finished the table and passed every replay scenario. Lock waits shift from run to run on local Postgres, adding up to about 1.8 seconds for the adaptive policy and 0.75 seconds for the model planner in the replay records. One run on one scenario does not show that a language model beats the fixed rule, especially since the replay file stores no reasoning text."
+  },
+  {
+   "h": "Why the planner picks from a menu"
+  },
+  {
+   "p": "Safety comes from keeping the planner away from raw SQL and away from the final drop. Every statement is generated from a typed description of the column move, and a policy guard gives the planner a strict menu after each failure: retry within bounded batch and wait limits, pause, or abort. Anything outside that menu is rejected and handed to fixed rules. Because dropping a column is irreversible, a verifier first proves full parity in one snapshot, and the agent binds an approval request to hashes of the exact drop SQL and proof before waiting on a person. That restricts the tool to one migration shape and adds human wait time, yet no destructive SQL runs until an owner approves the exact statement."
+  },
+  {
+   "h": "Three limits that still stand"
+  },
+  {
+   "p": "Three limits bound what Migration Parachute can do today. First, it handles only lookup-based text-to-foreign-key moves on tables with integer primary keys, because backfill chunks by integer range. Second, every test ran on local made-up fixtures up to 100,000 rows rather than a production database, and host hardware was never recorded. Third, the trigger cannot block a bypassing writer, and approval assumes an owner verified that old-column writes stopped. In a mismatch test, a bypassing write alters a row and the verifier catches it only afterwards to block the drop. What stays open is whether these chunk bounds, lock budgets, and waits hold up on a multi-gigabyte production table competing with autovacuum, long reads, and non-integer keys."
+  },
+  {
+   "links": [
+    [
+     "Code",
+     "https://github.com/Sher110106/migration-parachute"
+    ]
+   ]
+  }
+ ]
+}
